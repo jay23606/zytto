@@ -4,3 +4,10 @@ name = "WHEN"
 pattern = '(?i:\d{1,2}°? (?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)(?: \d{4})?|(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre) \d{4})'
 choice = "dates"
 old = true
+
+# The short months, only with a year or before a time as in a system log: set 10 can be code
+[[rule]]
+name = "WHEN"
+pattern = '(?i:\d{1,2} (?:gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)\.? \d{4}|(?:gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic) {1,2}\d{1,2}(?= \d\d:\d\d))'
+choice = "dates"
+old = true

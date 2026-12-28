@@ -169,6 +169,29 @@ class Files(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(sent(text), wanted)
 
+    def test_addresses_of_network_cards(self):
+        for value in ("02:1b:f4:7d:2e:a6", "02:1B:F4:7D:2E:A6", "02-1B-F4-7D-2E-A6", "02:1b:f4:7d:2e:a6:06:9e:c1:4b:7f:d2:08:00", "ff:ff:ff:ff:ff:ff:02:1b:f4:7d:2e:a6:08:00",
+                      "02:1b:f4:ff:fe:7d:2e:a6", "3d:07:c2:5e:91:ab:14:f8:6c:20:d9:73:be:45:0a:e7"):
+            with self.subTest(value):
+                self.assertEqual(sent(f"address {value} (local)"), "address ID (local)")
+                self.assertEqual(sent(f"MAC={value} port"), "MAC=ID port")
+
+    def test_uuids_are_hidden_whole(self):
+        for value in ("3f9c2a7e-5b1d-4e86-9a0c-7d24b8e1f653", "abcdefab-cdef-4abc-9def-abcdefabcdef"):  # the second has hardly any digits
+            with self.subTest(value):
+                self.assertEqual(sent(f"session {value} started"), "session ID started")
+                self.assertEqual(sent(f"open session-{value}.json"), "open session-ID.json")
+        empty = "-".join(("0" * 8, "0" * 4, "0" * 4, "0" * 4, "0" * 12))
+        self.assertNotIn("0000-0000", sent(f"id {empty}").replace(empty, ""))
+
+    def test_dates_in_file_names_and_system_logs(self):
+        year = time.localtime().tm_year
+        for text in (f"session-{year}-03-14T09-21-33.json", "dic 14 09:21:33 host", "dic  4 09:21:33 host", "Dec  4 09:21:33 host", f"il 14 dic {year}"):
+            with self.subTest(text):
+                self.assertEqual(sent(text), text)
+                self.assertNotRegex(sent(text, hide={"dates"}), r"\d|dic|Dec")
+        self.assertEqual(sent("set 10 as the limit", hide={"dates"}), "set 10 as the limit")
+
     def test_an_ordinary_word_as_a_password_is_hidden_only_there(self):
         self.assertEqual(sent("password: window\nid: window"), "password: SECRET\nid: window")
         e = engine()
