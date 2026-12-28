@@ -108,6 +108,10 @@ zytto claude --zytto-code   # or agy, or codex
 Code is full of client names: in classes, paths and branches. AI models often take them for ordinary code and let them through.
 This mode works the other way round: **it keeps what is known to be harmless and hides the rest.** No AI model, so it is almost instant.
 
+<img src="https://raw.githubusercontent.com/webinadvance/zytto/main/assets/code-mode.gif" width="820" alt="Recording of a terminal. Left: Claude Code reads a log, explains why a payment failed and writes an email to the customer with her real name and address. Right: what the AI gets, with placeholders for every private value.">
+
+<sub>A real session with invented data, sped up. Right: the log of what was sent, shortened.</sub>
+
 | Your code | What the AI gets |
 |---|---|
 | `class FerrettoInvoice(Invoice):` | `class NAME_e0a4d14eInvoice(Invoice):` |
