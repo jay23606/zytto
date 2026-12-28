@@ -2,6 +2,22 @@
 name = "EMAIL"
 pattern = '(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+'
 
+[[rule]]  # in a link or a cookie: rosa%40example.test
+name = "EMAIL"
+pattern = '(?<![\w.+%-])(?:[\w.+-]|%2[Bb])+%40[\w-]+(?:\.[\w-]+)+'
+
+[[rule]]  # against robots: rosa [dot] verdi (at) example [dot] test
+name = "EMAIL"
+pattern = '(?i:(?<![\w.+-])[\w.+-]{1,64}(?: ?[\[({]dot[\])}] ?[\w+-]{1,64}){0,4} ?[\[({](?:at|@)[\])}] ?[\w-]{1,63}(?: ?(?:\.|[\[({]dot[\])}]) ?[\w-]{1,63}){1,5})'
+
+[[rule]]  # and letter by letter: r o s a (at) e x a m p l e . t e s t
+name = "EMAIL"
+pattern = '(?i:(?<!\S)(?:[\w.+-] ){3,64}(?:[\[({](?:at|@)[\])}]|@)(?: [\w.-](?![\w.-])){3,64})'
+
+[[rule]]  # in the name of a computer: client-192-0-2-7.example.test
+name = "IP"
+pattern = '(?<!\d)(?<!\d-)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)-){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?=\.[A-Za-z][\w-]*\.)'
+
 [[rule]]
 name = "IP"
 pattern = '(?<!\d\.)\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)'

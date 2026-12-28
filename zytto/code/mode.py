@@ -13,11 +13,14 @@ from ..columns import is_caption
 from ..policy import COMMON
 from ..privacy import _long_ago, in_file_names
 from ..spans import Span, merge
-from . import config, dictionary, numbers, pieces, rules, words
+from . import config, dictionary, numbers, pieces, rules, typos, words
+from .files import used
 from .rows import NAME, NUMBER, Rows
 from .spelling import change, spell
 from .view import bare, without
 
+_QUOTED = re.compile(r"""```.*?(?:```|\Z)|`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|(?<!\w)'[^'\n]*'(?!\w)""", re.S)  # code, and names of files with spaces
+_WORD, _CLAUSE = re.compile(r"(?<![^\s(])[a-z][\w.+-]*(?= )"), re.compile(r"(?:(?![,;.!?](?:\s|\Z)).)*")  # git switch devel, then
 _TOLD = {"SECRET", "USERNAME", "PERSON", "ORG", "ADDRESS"}  # what the text around a value says, or the name of its column
 
 
@@ -43,9 +46,11 @@ def _apart(spans, others) -> list[Span]:
 class Mode:
     spell = staticmethod(spell)
 
-    def __init__(self, rules: rules.Rules, dictionary: dictionary.Dictionary, hide: set[str] = frozenset()):
+    def __init__(self, rules: rules.Rules, dictionary: dictionary.Dictionary, hide: set[str] = frozenset(), typos: typos.Typos | None = None):
         """hide: the choices of the rules that the user ticked, such as dates."""
-        self.rules, self.dictionary, self.hide = rules, dictionary, hide
+        self.rules, self.dictionary, self.hide, self.typos = rules, dictionary, hide, typos
+        self._specific = lru_cache(64)(self._specific)  # each text is looked at more than once
+        self.corrected: dict[str, str] = {}  # message -> what is sent instead
         self.rows = Rows(dictionary, rules.small_words)
         self.in_rows = [self.rows.beside_a_name] * rules.names_in_a_row + [self.rows.in_a_sentence] * rules.names_in_a_sentence
         self.names = {"NAME", "PERSON", "ORG", "ADDRESS", *(r.name for r in rules.rules if r.listed)}
@@ -92,6 +97,28 @@ class Mode:
         view = without(without(without(view, unknown), names, NAME), long, NUMBER)
         return [*known, *found, *long, *unknown, *self.rows.hidden([row for step in self.in_rows for row in step(view)])]
 
+    def without_typos(self, text: str, own: str, engine) -> str:
+        """A message with small mistakes of the user corrected, see typos.py. own: the part that the user typed. A long one is a pasted text.
+        The same message stays the same in the whole session."""
+        if not self.typos or not own or len(own) >= 4000 or own not in text:
+            return text
+        if text not in self.corrected:
+            with engine.lock:
+                hidden = {w for v in (*engine.by_value, *engine.chosen) for w in (v.casefold(), *re.findall(r"\w+", v.casefold()))}
+            view = _QUOTED.sub(lambda m: "\0" * len(m[0]), bare(own, engine.by_tag))
+            commands = [m.start() for m in _WORD.finditer(view) if m[0] in self.dictionary.whitelist.all and not self.typos.everyday(m[0])]
+            view = without(view, [Span(a, _CLAUSE.match(view, a).end(), "", "") for a in commands])
+            language, out, pos = self.dictionary.language(own), [], 0
+            for s in words.hidden(view, self.rules.hide_from_digits, self.dictionary, hidden.__contains__):
+                word = own[s.start:s.end]
+                # A name that the session knows is no mistake, and neither is a value: client: fontana
+                if s.label == "WORD" and word not in hidden and words.in_sentence(view, s.start, s.end) and view[max(0, s.start - 9):s.start].rstrip()[-1:] != ":" \
+                        and (right := self.typos.right(word, language)):
+                    out += [own[pos:s.start], right]
+                    pos = s.end
+            self.corrected[text] = text.replace(own, "".join(out) + own[pos:], 1)
+        return self.corrected[text]
+
     def _ordinary(self, value: str) -> bool:
         """password: window is hidden there, but the word window not in the whole session."""
         return value.islower() and self.dictionary.base.readable(value)
@@ -129,4 +156,7 @@ def load() -> Mode:
     """With what the user chose in zytto config."""
     hide, off = config.load()
     found = rules.load(off)
-    return Mode(found, dictionary.load(off), hide & found.choices.keys())
+    words_ = dictionary.load(off)
+    spoken = {dictionary.ALWAYS: words_.common, **words_.languages}
+    return Mode(found, words_, hide & found.choices.keys(), typos.Typos(used(typos.files(), off), {name: w.all - w.names for name, w in spoken.items()},
+                                                                      frozenset().union(*(words for f in dictionary.files() for words in (f.plain, f.names)))))

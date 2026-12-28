@@ -191,9 +191,9 @@ class _Collector(Collector):
             self.numbers.append((node, key))
 
 
-def _prompts(contents) -> set[str]:
-    return {part["text"] for message in (contents if isinstance(contents, list) else []) if isinstance(message, dict) and message.get("role", "user") == "user"
-            for part in (message["parts"] if isinstance(message.get("parts"), list) else []) if isinstance(part, dict) and isinstance(part.get("text"), str)}
+def _messages(contents) -> list[tuple[dict, str]]:
+    return [(part, "text") for message in (contents if isinstance(contents, list) else []) if isinstance(message, dict) and message.get("role", "user") == "user"
+            for part in (message["parts"] if isinstance(message.get("parts"), list) else []) if isinstance(part, dict) and isinstance(part.get("text"), str)]
 
 
 def _join_attachments(results: list[dict]) -> None:
@@ -299,8 +299,8 @@ class Gemini(Format):
     def identifiers(self, body):
         return _identifiers(body)
 
-    def prompts(self, body):
-        return _prompts(request.get("contents") if isinstance(request := body.get("request", body), dict) else None)
+    def messages(self, body):
+        return _messages(request.get("contents") if isinstance(request := body.get("request", body), dict) else None)
 
     def mask(self, body, engine, images):
         request = body.get("request", body)
@@ -319,7 +319,7 @@ class Gemini(Format):
             hide_windows(engine, result, server)
 
         c.walk(body)
-        c.documents.update(_prompts(request["contents"]))
+        c.documents.update(box[key] for box, key in _messages(request["contents"]))
         paths = any(next(path_stems(text), None) for text in c.documents)
         c.apply()
         c.settle()

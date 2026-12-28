@@ -93,9 +93,14 @@ class Format(ABC):
         """Hands every text of the request to a collect.Collector, which masks it in place. Raises Blocked for what it does not know.
         May return counts for the diagnostic log."""
 
+    def messages(self, body: dict) -> list[tuple[dict, str]]:
+        """(container, key) of each text in the messages of the user."""
+        return []
+
+    @final
     def prompts(self, body: dict) -> set[str]:
-        """The texts in messages of the user, before anything is masked. typed.py finds the words in them that are really theirs."""
-        return set()
+        """These texts, before anything is masked. typed.py finds the words in them that are really theirs."""
+        return {box[key] for box, key in self.messages(body)}
 
     def identifiers(self, body: dict) -> list[tuple[dict, str]]:
         """(container, key) of random numbers made by the client itself, which could look like a card number. They are not checked,
@@ -111,6 +116,9 @@ class Format(ABC):
         images = images and self.images
         kept = [(box, key, box.pop(key)) for box, key in self.identifiers(body)
                 if isinstance(box.get(key), str) and RANDOM.fullmatch(box[key])]
+        if by_user and engine.code:
+            for box, key in self.messages(body):
+                box[key] = engine.code.without_typos(box[key], words(box[key]), engine)
         own = self.prompts(body)  # before the text of attached files joins them
         prompts = own if by_user and engine.receives else ()
         # A long message is a pasted text, and what stands in it was not typed.

@@ -218,12 +218,10 @@ def _only(notes, item) -> bool:
     return isinstance(content, list) and bool(content) and all(isinstance(p, dict) and isinstance(p.get("text"), str) and p["text"] in notes for p in content)
 
 
-def _prompts(items) -> set[str]:
-    if isinstance(items, str):
-        return {items}
-    contents = [i.get("content") for i in (items if isinstance(items, list) else []) if isinstance(i, dict) and i.get("type", "message") == "message" and i.get("role") == "user"]
-    return {t for c in contents for t in ([c] if isinstance(c, str) else [p.get("text") for p in (c if isinstance(c, list) else []) if isinstance(p, dict) and p.get("type") == "input_text"])
-            if isinstance(t, str)}
+def _messages(items) -> list[tuple[dict, str]]:
+    own = [i for i in (items if isinstance(items, list) else []) if isinstance(i, dict) and i.get("type", "message") == "message" and i.get("role") == "user"]
+    parts = [p for i in own if isinstance(i.get("content"), list) for p in i["content"] if isinstance(p, dict) and p.get("type") == "input_text"]
+    return [(box, key) for boxes, key in ((own, "content"), (parts, "text")) for box in boxes if isinstance(box.get(key), str)]
 
 
 def _results(items: list, tools) -> list[tuple[str | None, dict]]:
@@ -331,8 +329,8 @@ class _Stream:
 class Responses(Format):
     protocol = PROTOCOL
 
-    def prompts(self, body):
-        return _prompts(body.get("input"))
+    def messages(self, body):
+        return [(body, "input")] if isinstance(body.get("input"), str) else _messages(body.get("input"))
 
     def mask(self, body, engine, images):
         if isinstance(body.get("input"), str):
@@ -362,7 +360,7 @@ class Responses(Format):
             c.item(item)
             if item["type"] not in _CLIENT and item.get("role") not in ("developer", "system"):
                 c.heard(first)
-        c.documents.update(_prompts(items))
+        c.documents.update(box[key] for box, key in _messages(items))
         if body.get("tools"):
             body["tools"] = c.tools(body["tools"])
         if isinstance(body.get("client_metadata"), dict):  # one of them lists the folders of the project

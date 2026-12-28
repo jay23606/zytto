@@ -1,0 +1,21 @@
+# Streets and postcodes. A postcode of digits alone only where its name says so: zip=94107
+
+# 12 Long Meadow Terrace, Apt 4B
+[[rule]]
+name = "ADDRESS"
+pattern = "(?<![\\w.-])\\d{1,5}[A-Za-z]?,? (?:[A-Z][\\w'’.-]* ){1,4}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Terrace|Boulevard|Blvd|Square|Crescent|Highway|Hwy|Parkway)\\b\\.?(?:,? (?:Apt|Apartment|Suite|Unit|Flat|Floor)\\.? ?#?\\w{1,5})?"
+
+# "postal_code": "20121", zip=94107-1234
+[[rule]]
+name = "ADDRESS"
+pattern = """(?i:(?<![^\\W_])(?<!\\.)(?:(?:zip|plz|cep)(?:[ _-]?(?:code|number))?|post(?:al)?[ _-]?(?:code|number)))["']?\\s*[:=]\\s*["']?(\\d{4,6}(?:-\\d{3,4})?)(?![\\w.])"""
+
+# SW1A 1AA, K1A 0B1, in a link SW1A%201AA
+[[rule]]
+name = "ADDRESS"
+pattern = '(?<![\w-])(?:[A-Z]{1,2}\d[A-Z\d]?(?: |%20)\d[A-Z]{2}|[A-Z]\d[A-Z](?: |%20)\d[A-Z]\d)(?![\w-])'
+
+# PO Box 100
+[[rule]]
+name = "ADDRESS"
+pattern = '(?<!\w)(?i:p\.? ?o\.? box) \d{1,6}(?!\w)'

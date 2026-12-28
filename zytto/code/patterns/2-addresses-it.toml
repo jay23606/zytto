@@ -1,0 +1,14 @@
+# Via del Mercato 12, Piazza San Marco, 3/B: the name can be made of normal words
+[[rule]]
+name = "ADDRESS"
+pattern = "(?<![\\w-])(?:Via|(?i:viale|piazza|piazzale|corso|largo|vicolo|contrada)) (?:(?:d[aei]|del|dell[aeo]|dei|degli) |dell?['’])?(?:[A-Z][\\w'’.-]*,? (?:(?:d[aei]|del|dell[aeo]|dei|degli|e) )?){1,4}\\d{1,4}(?:/?[A-Za-z])?(?![\\w.])"
+
+# Casella postale 100
+[[rule]]
+name = "ADDRESS"
+pattern = '(?<!\w)(?i:casella postale|c\.p\.) \d{1,6}(?!\w)'
+
+# CAP 20121, "cap": "20121". Not cap = 1024, which is code
+[[rule]]
+name = "ADDRESS"
+pattern = """(?:(?<![\\w-])CAP:?|["']cap["']\\s*:)\\s*["']?(\\d{5})(?!\\w)"""

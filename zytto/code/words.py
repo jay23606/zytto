@@ -26,8 +26,7 @@ def hidden(view: str, shortest: int, dictionary: Dictionary, known: Callable[[st
                 yield from _in_run(run, shortest, _readable(run, here, dictionary.base, known))
 
 
-def _in_sentence(run: re.Match) -> bool:
-    text, (start, end) = run.string, run.span()
+def in_sentence(text: str, start: int, end: int) -> bool:
     before = max(0, start - 4)
     return bool(_AFTER_A_WORD.search(text, before, start) and _ENDS.match(text, end) or _STARTS.search(text, before, start) and _BEFORE_A_WORD.match(text, end))
 
@@ -37,7 +36,7 @@ def _readable(run: re.Match, here: Words, base: Words, known: Callable[[str], bo
     - What can be a name must stand in a sentence: la fontana, but not "fontana" or fontana_id, which can be a user or a client.
     - What another paragraph hid stays hidden, or this one would show what the placeholder stands for."""
     def readable(word: str) -> bool:
-        return here.readable(word) and (base.readable(word) or not known(word) and (normal(word) not in here.names or _in_sentence(run)))
+        return here.readable(word) and (base.readable(word) or not known(word) and (normal(word) not in here.names or in_sentence(run.string, *run.span())))
     return readable
 
 

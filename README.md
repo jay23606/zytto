@@ -113,7 +113,7 @@ This mode works the other way round: **it keeps what is known to be harmless and
 | `DB_PASSWORD=Tulip!77river` | `DB_PASSWORD=SECRET_dbcab6af` |
 | `if (order.status === "paid") return total * 0.9;` | the same |
 
-It knows English, Italian and more than 30 programming languages, and keeps numbers of up to 6 digits. The AI can read, edit and create files with the hidden names, also in a new spelling such as `ferretto_app.py`. `zytto config` shows every rule and word list, and you can untick each one.
+It knows English, Italian and more than 30 programming languages, and keeps numbers of up to 6 digits. The AI can read, edit and create files with the hidden names, also in a new spelling such as `ferretto_app.py`. Small typos in what you type are corrected first, so `puhs` reaches the AI as `push`. `zytto config` shows every rule and word list, and you can untick each one.
 
 > [!CAUTION]
 > **Alpha.** It can change or disappear.
@@ -126,7 +126,7 @@ It knows English, Italian and more than 30 programming languages, and keeps numb
 | Private data in project files: SQL, .env, JSON, CSV, YAML, logs, diffs | 99.7% | 99.8% |
 | Names of clients in source code | 94.4% | 33.3% |
 | The same if the name is an ordinary word, such as Bluebird | 25.4% | 28.7% |
-| Private data in documents | 85.6% | 97.6% |
+| Private data in documents | 86.0% | 97.6% |
 | Harmless words of code hidden by mistake | 1.8% | 4.1% |
 | Time for a new file of 10,000 characters | 0.05 s | 3.93 s |
 <!-- /code results -->

@@ -98,10 +98,10 @@ class _Collector(Collector):
             raise Blocked(f"unknown content type {name}")
 
 
-def _prompts(messages) -> set[str]:
-    contents = [m.get("content") for m in (messages if isinstance(messages, list) else []) if isinstance(m, dict) and m.get("role") == "user"]
-    return {t for c in contents for t in ([c] if isinstance(c, str) else [b.get("text") for b in (c if isinstance(c, list) else []) if isinstance(b, dict) and b.get("type") == "text"])
-            if isinstance(t, str)}
+def _messages(messages) -> list[tuple[dict, str]]:
+    own = [m for m in (messages if isinstance(messages, list) else []) if isinstance(m, dict) and m.get("role") == "user"]
+    blocks = [b for m in own if isinstance(m.get("content"), list) for b in m["content"] if isinstance(b, dict) and b.get("type") == "text"]
+    return [(box, key) for boxes, key in ((own, "content"), (blocks, "text")) for box in boxes if isinstance(box.get(key), str)]
 
 
 def _results(messages: list, tools: Tools) -> list[tuple[str | None, dict]]:
@@ -190,8 +190,8 @@ class Anthropic(Format):
     images = True
     ping = {"type": "ping"}
 
-    def prompts(self, body):
-        return _prompts(body.get("messages"))
+    def messages(self, body):
+        return _messages(body.get("messages"))
 
     def mask(self, body, engine, images):
         messages, system = body.get("messages"), body.get("system")
@@ -215,7 +215,7 @@ class Anthropic(Format):
             c.content(message, "content")
             # A system message between the others can quote files of the user, so it counts as conversation. Not a tool that it adds.
             c.said.update(text for box, _, text, _ in c.slots[first:] if message.get("role") != "system" or box is message or box.get("type") == "text")
-        c.documents.update(_prompts(messages))
+        c.documents.update(box[key] for box, key in _messages(messages))
         for tool in body.get("tools") or []:
             note_numbers(engine, tool)
             c.schema(tool)

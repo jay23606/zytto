@@ -13,7 +13,7 @@ import tempfile
 from .. import DATA
 
 FILE = DATA / "zytto" / "config.json"  # not in STATE: these are settings and hold no private value, so zytto clear leaves them
-KINDS = {"patterns": "Rules", "languages": "Words", "programming": "Code ", "whitelist": "Allow"}  # folder -> how the list calls its files
+KINDS = {"patterns": "Rules", "languages": "Words", "programming": "Code ", "whitelist": "Allow", "typos": "Typos"}  # folder -> how the list calls its files
 
 
 def load() -> tuple[set[str], set[str]]:
@@ -37,9 +37,9 @@ def save(hide: set[str], off: set[str]) -> None:
 
 def rows() -> list[tuple[str, str, bool, str]]:
     """(hide or file, name, ticked, line)"""
-    from . import dictionary, rules
+    from . import dictionary, rules, typos
     hide, off = load()
-    files = [*rules.files(), *dictionary.files()]
+    files = [*rules.files(), *dictionary.files(), *typos.files()]
     short = {f.key: f.key.partition("/")[2] for f in files}
     width = max(map(len, short.values()), default=0)
     return [("hide", name, name in hide, f"Hide   {line}") for name, line in rules.choices(rules.files()).items()] + [
@@ -62,6 +62,7 @@ def main(args: list[str]) -> int:
                   "For --zytto-code. Hide: ticked = hidden, not ticked = the AI can read it.\n"
                   "Rules: ticked = the file is used. Without it only the general rules decide: unknown words and longer numbers are hidden.\n"
                   "Words, Code and Allow: ticked = the words in the file stay readable. A language counts only in paragraphs written in it, English always.\n"
+                  "Typos: ticked = a small mistake in what you type is corrected, so that the AI can read the word.\n"
                   "Space or click = tick   Ctrl-A = all   Ctrl-D = none   Enter = save   Esc = cancel", add=False)
     if answer is None:
         print("Nothing changed.")

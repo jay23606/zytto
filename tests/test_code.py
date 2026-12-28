@@ -13,7 +13,7 @@ from unittest.mock import patch
 from bench.compare import HARD
 from bench.code import built_in
 from bench.through import agy_request, anonymize_request
-from zytto.code import config, dictionary, files, mode, rules
+from zytto.code import config, dictionary, files, mode, rules, typos
 from zytto.engine import Engine
 from zytto.policy import PLACEHOLDER
 from zytto.restore import restore_input
@@ -113,7 +113,7 @@ class GeneralRules(unittest.TestCase):
         self.assertIn("finestra", sent("open the finestra now please"))  # it can be no name
 
     def test_names_in_a_row(self):
-        self.check({"Redwood Ferretto Systems": "NAME NAME NAME", "742 Ferretto Terrace, Apt": "NAME NAME NAME, Apt", "Carol Page-Singh": "NAME NAME-NAME",
+        self.check({"Redwood Ferretto Systems": "NAME NAME NAME", "742 Ferretto Terrace, Apt": "ADDRESS, Apt", "Carol Page-Singh": "NAME NAME-NAME",
                     "Ask Giulia about GDPR": "NAME NAME about GDPR", "TODO ask Ferretto": "TODO ask NAME", "Step 1": "Step 1", "HTTP 404": "HTTP 404", "Date of Birth": "Date of Birth", "Error in Step 2": "Error in Step 2"})
 
     def test_names_in_a_sentence(self):
@@ -217,6 +217,59 @@ class Files(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(sent(text, hide={"dates"}), "4096 WHEN log")
 
+    def test_typos_of_the_user(self):
+        def got(text, e=None, *read):
+            """What is sent of the message, after the AI read some texts."""
+            e = e or engine(mode.load())
+            results = [m for n, r in enumerate(read) for m in ({"role": "assistant", "content": [{"type": "tool_use", "id": str(n), "name": "Read", "input": {}}]},
+                                                               {"role": "user", "content": [{"type": "tool_result", "tool_use_id": str(n), "content": r}]})]
+            out = anonymize_request({"messages": [{"role": "user", "content": text}, *results]}, e)["messages"]
+            return [PLACEHOLDER.sub(lambda m: m[0][:-9], t) for t in (out[0]["content"], *(m["content"][0]["content"] for m in out[2::2]))]
+        with patch.object(config, "load", lambda: (set(), set())):
+            for text, wanted in (("please puhs the brnach and chekc the improt", "please push the branch and check the import"),
+                                 ("aggiugni la funzoine nel progeto con questo nome", "aggiungi la funzione nel progetto con questo nome"),
+                                 ("do you see the plaeholders now", "do you see the placeholders now"),
+                                 ("fix it for merluzzetti, client: puhs, in puhs.py", "fix it for WORD, client: WORD, in WORD.py"),
+                                 ("run git switch devel now, then chekc it", "run git switch WORD now, then check it"),
+                                 ("ok alwyas check ehre and fix the mesage", "ok always check here and fix the message"),
+                                 ("open ‘annual repotr draft.md’ now", "open ‘annual WORD draft.md’ now"),
+                                 ('open "docs/annual repotr draft.md" and `the puhs here`', 'open "docs/annual WORD draft.md" and `the WORD here`')):
+                with self.subTest(text):
+                    self.assertEqual(got(text), [wanted])
+            # A file with the same text stays as it is
+            self.assertEqual(got("please puhs the main one", None, "please puhs the main one"), ["please push the main one", "please WORD the main one"])
+            e = engine(mode.load())
+            self.assertEqual(got("please puhs it", e)[0], "please push it")
+            self.assertEqual(got("please puhs it", e, "the user puhs is here")[0], "please push it")  # the same in every request
+            self.assertEqual(got("now puhs it", e)[0], "now WORD it")  # a word that is hidden now is no typo
+            e = engine(mode.load())
+            e.hide_always({"Settembre": "PERSON"})
+            self.assertNotIn("settembre", got("deploy for settembre now", e)[0])
+            e = engine(mode.load())
+            e.hide_always({"blue moon alicia!": "SECRET"})
+            self.assertEqual(got("please check blue moon alicia! today", e), ["please check SECRET today"])
+        with patch.object(config, "load", lambda: (set(), {"languages/en.txt"})):  # a right word of a list that is switched off
+            self.assertNotRegex(got("git push origin main")[0], "origine|mani")
+
+    def test_streets_postcodes_and_the_rest_of_a_log(self):
+        for text, wanted in (("line1: 318 Hollow Birch Terrace, Apt 7C, ok", "line1: ADDRESS, ok"), ("at 44 Sample Street.", "at ADDRESS"), ("?zip=60614&x=1", "?zip=ADDRESS&x=1"),
+                             ('"postal_code":"40121"', '"postal_code":"ADDRESS"'), ("postcode='EC1A 9ZZ'", "postcode='ADDRESS'"), ("mail=rosa.verdi%40example.test;", "mail=EMAIL;"),
+                             ("from client-192-0-2-7.net.example.test", "from client-IP.net.example.test"), ('"security_answer":"Biscuit"', '"security_answer":"SECRET"'),
+                             ("card **** **** **** 7319 ok", "card **** **** **** CARD ok"), ('"exp":"09/2031"', '"exp":"CARD"')):
+            with self.subTest(text):
+                self.assertEqual(sent(text), wanted)
+        for text, wanted in (("to rosa [dot] verdi [at] example [dot] test, ok", "to EMAIL, ok"), ("write rosa.verdi (at) example.test", "write EMAIL"),
+                             ("me: r o s a . v e r d i (at) e x a m p l e . t e s t or", "me: EMAIL or"), ("phone=%2B39%2002%205550%201234&a=1", "phone=PHONE&a=1"),
+                             ("in Via del Mercato 118, ok", "in ADDRESS, ok"), ("Piazza Santa Croce, 3/B", "ADDRESS"), ("at PO Box 731", "at ADDRESS"),
+                             ('"V5K 0A1"', '"ADDRESS"'), ("postcode=EC1A%209ZZ", "postcode=ADDRESS"), ('"last4":"7319"', '"last4":"CARD"'), ('"cap": "40121"', '"cap": "ADDRESS"'),
+                             ("no. 529.982.247-25,", "no. ID,"), ("curl -u root:Autumn!v1.2 x", "curl -u root:SECRET x"), ("GET /networks/10.0.0.0/8", "GET /networks/IP/8")):
+            with self.subTest(text):
+                self.assertEqual(sent(text), wanted)
+        for text in ("Chrome/131.0.0.0 Safari", "version v2.34.1.0 is out", "code=ERR_40412", "look at (at) the end", "sent via HTTP 2", "array[at] = 3.5", "const cap = 1024; delay(1024);", "post: 8080",
+                     "open file.zip: 4096 bytes", "exp = 10/2", "in 3 steps", "range 1-2-3-4", "**** note", "x = a*****b", "2 Big Tests"):
+            with self.subTest(text):
+                self.assertEqual(sent(text), text)
+
     def test_uuids_are_hidden_whole(self):
         for value in ("3f9c2a7e-5b1d-4e86-9a0c-7d24b8e1f653", "abcdefab-cdef-4abc-9def-abcdefabcdef"):  # the second has hardly any digits
             with self.subTest(value):
@@ -297,7 +350,7 @@ class Files(unittest.TestCase):
                 self.assertTrue(dictionary._read("x", own(d, "a.txt", text)).error, text)
 
     def test_the_files_of_zytto_are_right(self):
-        for f in (*rules.files(), *dictionary.files()):
+        for f in (*rules.files(), *dictionary.files(), *typos.files()):
             self.assertEqual(f.error, "", f.key)
         names = rules.names()
         self.assertTrue(all(PLACEHOLDER.fullmatch(f"{name}_1a2b3c4d") for name in names), names)
@@ -364,9 +417,9 @@ class Config(unittest.TestCase):
 
     def test_every_file_is_listed_and_ticked_at_first(self):
         rows = config.rows()
-        self.assertEqual({key for kind, key, *_ in rows if kind == "file"}, {f.key for f in (*rules.files(), *dictionary.files())})
+        self.assertEqual({key for kind, key, *_ in rows if kind == "file"}, {f.key for f in (*rules.files(), *dictionary.files(), *typos.files())})
         self.assertTrue(all(on == (kind == "file") for kind, _, on, _ in rows))
-        built = {str(p.relative_to(FOLDER)).replace("\\", "/") for folder, ending in (("patterns", "toml"), ("languages", "txt"), ("programming", "txt"), ("whitelist", "txt")) for p in (FOLDER / folder).glob(f"*.{ending}")}
+        built = {str(p.relative_to(FOLDER)).replace("\\", "/") for folder, ending in (("patterns", "toml"), ("languages", "txt"), ("typos", "txt"), ("programming", "txt"), ("whitelist", "txt")) for p in (FOLDER / folder).glob(f"*.{ending}")}
         self.assertLessEqual(built, {row[1] for row in rows})
 
     def test_untick_and_tick(self):
