@@ -213,8 +213,8 @@ class Anthropic(Format):
         for message in messages:
             first = len(c.slots)
             c.content(message, "content")
-            if message.get("role") != "system":
-                c.said.update(text for _, _, text, _ in c.slots[first:])
+            # A system message between the others can quote files of the user, so it counts as conversation. Not a tool that it adds.
+            c.said.update(text for box, _, text, _ in c.slots[first:] if message.get("role") != "system" or box is message or box.get("type") == "text")
         c.documents.update(_prompts(messages))
         for tool in body.get("tools") or []:
             note_numbers(engine, tool)

@@ -31,5 +31,12 @@ old = true
 # 10:30, 10:30:05, 10:30 pm
 [[rule]]
 name = "WHEN"
-pattern = '(?<![\d:.])(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?: ?[ap]m)?(?![:.]?\d)'
+pattern = '(?<![\d:.])(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d{1,9})?)?(?: ?[ap]m)?(?![:.]?\d)'
 choice = "dates"
+
+# 31/Jan/2030:18:05:09, 31-Jan-2030: the logs of servers
+[[rule]]
+name = "WHEN"
+pattern = '\d{1,2}(?:/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/|-(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-)(?:19|20)\d\d(?::\d\d:\d\d:\d\d)?'
+choice = "dates"
+old = true

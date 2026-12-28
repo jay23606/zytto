@@ -8,7 +8,7 @@ from .policy import LABELS, PLACEHOLDER
 
 LOCAL_TOOLS = {"Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "Glob", "Grep", "LSP", "TodoWrite", "TaskCreate",
                "TaskUpdate", "TaskGet", "TaskList", "TaskStop", "Agent", "Task", "AskUserQuestion", "ExitPlanMode",
-               "EnterWorktree", "ExitWorktree", "Skill", "StructuredOutput", "SubagentHandback", "ReportFindings"}
+               "EnterWorktree", "ExitWorktree", "Skill", "StructuredOutput", "SubagentHandback", "ReportFindings", "ToolSearch"}
 SHELL_TOOLS = {"Bash", "Monitor", "PowerShell"}
 _NETWORK = PATTERNS.regex([r"\b{sends}\b(?!\.{no_program}\b|/\w)",  # not upload.txt or upload/: a document's or folder's name. upload.py may well upload
                            r"|://|/dev/(?:tcp|udp)/|(?<![\w\\])\\\\[\w.-]+\\[\w$]",  # the last one is a file on another Windows computer
