@@ -167,7 +167,8 @@ def run_all(todo, what):
 def download_models(ocr_only=False):
     ROOT.mkdir(parents=True, exist_ok=True)
     if not ocr_only:
-        os.environ.pop("HF_HUB_OFFLINE", None)
+        for name in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"):  # detectors.py sets them, and either one stops the download
+            os.environ.pop(name, None)
         from huggingface_hub import hf_hub_download
         for folder, (repo, revision, files) in HUB.items():
             for name, digest in files.items():

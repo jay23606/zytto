@@ -1,6 +1,9 @@
 """The questions of zytto setup and the programs it installs. Nothing is installed here."""
 import hashlib
 import io
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -133,6 +136,17 @@ class SetupTests(unittest.TestCase):
     def test_unknown_option(self):
         with self.assertRaises(SystemExit):
             setup.main(["--documents", "--no-documents"])
+
+    def test_the_models_can_be_downloaded_from_the_command_line(self):
+        code = ("import zytto.cli, zytto.detectors, zytto.setup as setup\n"
+                "def install(*_):\n"
+                "    from huggingface_hub import constants\n"
+                "    raise SystemExit(3 if constants.HF_HUB_OFFLINE else 0)\n"
+                "setup.install = install\n"
+                "setup.download_models()")
+        with tempfile.TemporaryDirectory() as home:
+            done = subprocess.run([sys.executable, "-c", code], env={**os.environ, "XDG_DATA_HOME": home, "LOCALAPPDATA": home}, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
 
 
 if __name__ == "__main__":
