@@ -25,6 +25,12 @@ def valid_cf(s: str) -> bool:
     return len(s) == 16 and cf_check_char(s[:15]) == s[15]
 
 
+def valid_dni(s: str) -> bool:
+    """Spanish DNI and NIE: the last letter is the number modulo 23. In a NIE, X, Y and Z count as 0, 1 and 2."""
+    number = s[:-1].translate(str.maketrans("XYZ", "012"))
+    return "TRWAGMYFPDXBNJZSQVHLCKE"[int(number) % 23] == s[-1]
+
+
 def luhn(s: str) -> bool:
     digits = [int(c) for c in s if c.isdigit()]
     total = 0

@@ -97,6 +97,34 @@ class Tests(unittest.TestCase):
                      "SKU-AB123456C", "AB123456C-2", "ab123456c"):
             self.assertEqual(values(f"part {code} in stock"), set(), code)
 
+    def test_spanish_dni_and_nie_are_hidden_without_a_label(self):
+        for number in ("12345678Z", "00000000T", "X1234567L", "Y1234567X", "Z1234567R"):
+            text = f"cliente {number} confirmado."
+            self.assertEqual(values(text), {("ID", number)})
+            engine = Engine([], b"fixture")
+            self.addCleanup(engine.pool.shutdown)
+            sent = engine.anonymize_many([(text, True)])[0]
+            self.assertRegex(sent, r"^cliente ID_[0-9a-f]{8} confirmado\.$")
+            self.assertEqual(engine.restore(sent), text)
+
+    def test_dni_in_a_csv_line_is_hidden(self):
+        self.assertEqual(values("1,12345678Z,Mario"), {("ID", "12345678Z")})
+
+    def test_a_labelled_insurance_number_keeps_both_spans(self):
+        found = values("NI number QQ123456C")
+        self.assertEqual({label for label, _ in found}, {"ID", "PASSPORT"}, found)
+
+    def test_java_long_numbers_stay_but_labelled_dni_and_nie_are_hidden(self):
+        for text in ("long n = 12345683L;", "n=12345683L;", "f(a = 12345683L, b)", "if (n == 12345683L)"):
+            self.assertEqual(values(text), set(), text)
+        for text, number in (("DNI = 12345683L;", "12345683L"), ("NIE = X1234567L;", "X1234567L")):
+            self.assertIn(number, {value for _, value in values(text)}, text)
+
+    def test_codes_like_dni_and_nie_stay(self):
+        for text in ("ref 12345678A", "cliente X1234567A", "part 123456789Z", "code AB12345678Z", "lot 12345678ZX",
+                     "commit 12345678z", "file 12345678Z-rev2", "value 3.12345678Z"):
+            self.assertEqual(values(text), set(), text)
+
     def test_hiding_everything_is_penalised(self):
         doc = next(d for d in corpus.load() if d.name == "env_file")
         got = run.score(doc, [Span(0, len(doc.text), "SECRET", "gliner")])
