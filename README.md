@@ -112,6 +112,8 @@ zytto claude --zytto-code   # or agy, or codex
 Code is full of client names: in classes, paths and branches. AI models often take them for ordinary code and let them through.
 This mode works the other way round: **it keeps what is known to be harmless and hides the rest.** No AI model, so it is almost instant.
 
+**Typos are corrected.** A mistyped word is in no dictionary, so it would be hidden and the AI could not follow you. In what you type, in English and Italian, Zytto corrects most of them first: `puhs teh brnach` reaches the AI as `push the branch`. Files and logs are never changed.
+
 | Your code | What the AI gets |
 |---|---|
 | `class FerrettoInvoice(Invoice):` | `class NAME_e0a4d14eInvoice(Invoice):` |
@@ -119,7 +121,7 @@ This mode works the other way round: **it keeps what is known to be harmless and
 | `DB_PASSWORD=Tulip!77river` | `DB_PASSWORD=SECRET_dbcab6af` |
 | `if (order.status === "paid") return total * 0.9;` | the same |
 
-It knows English, Italian and more than 30 programming languages, and keeps numbers of up to 6 digits. The AI can read, edit and create files with the hidden names, also in a new spelling such as `ferretto_app.py`. Small typos in what you type are corrected first, so `puhs` reaches the AI as `push`. `zytto config` shows every rule and word list, and you can untick each one.
+It knows English, Italian and more than 30 programming languages, and keeps numbers of up to 6 digits. The AI can read, edit and create files with the hidden names, also in a new spelling such as `ferretto_app.py`. `zytto config` shows every rule and word list, and you can untick each one.
 
 > [!CAUTION]
 > **Alpha.** It can change or disappear.

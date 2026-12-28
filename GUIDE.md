@@ -135,7 +135,7 @@ Does the AI need to see the picture, such as a design or a chart? `zytto claude 
   ```
 
 - **New identifier spellings.** When generating a path or code, the AI can ask a local file tool for `{{lower:NAME_1a2b3c4d}}`. Zytto converts the name before the tool runs. The other available conversions are `upper`, `snake`, `camel`, `pascal` and `kebab`. This works on individual name placeholders in file tools only. It does not evaluate expressions, run a shell command or change how external tools receive values.
-- **Typos.** In what you type, a word with one mistake becomes the usual word it is closest to: `puhs` is sent as `push`. Files and logs are never changed. A name in small letters can be taken for a typo too, so write names with a capital letter. To switch it off, untick the lists called Typos in `zytto config`.
+- **Typos.** In what you type, a word with a mistake becomes the usual word it is closest to: `puhs` is sent as `push`. Not in quotes, code or commands such as `git switch devel`, and files and logs are never changed. A name in small letters can be taken for a typo too, so write names with a capital letter. To switch it off, untick the lists called Typos in `zytto config`.
 - **Hidden numbers cannot be compared.** The AI sees numbers of up to 6 digits. It cannot tell which of two longer ones is larger.
 - **For mails, documents and customer data use the normal mode.** It finds more of them, as the table in the [README](README.md#experimental---zytto-code) shows.
 - Passwords, keys and user names are found by the same rules as in the normal mode.

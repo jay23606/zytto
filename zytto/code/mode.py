@@ -22,6 +22,7 @@ from .view import bare, joined, without
 
 _QUOTED = re.compile(r"""```.*?(?:```|\Z)|`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|(?<!\w)'[^'\n]*'(?!\w)""", re.S)  # code, and names of files with spaces
 _WORD, _CLAUSE = re.compile(r"(?<![^\s(])[a-z][\w.+-]*(?= )"), re.compile(r"(?:(?![,;.!?](?:\s|\Z)).)*")  # git switch devel, then
+_FIRST = re.compile(r"(?:\A|[\n.!?])\s*(?:\d+[.)] |- )?\Z")  # of a sentence
 _TOLD = {"SECRET", "USERNAME", "PERSON", "ORG", "ADDRESS"}  # what the text around a value says, or the name of its column
 
 
@@ -125,17 +126,22 @@ class Mode:
                 hidden = {w for v in (*engine.by_value, *engine.chosen) for w in (v.casefold(), *re.findall(r"\w+", v.casefold()))}
             view = _QUOTED.sub(lambda m: "\0" * len(m[0]), bare(own, engine.by_tag))
             commands = [m.start() for m in _WORD.finditer(view) if m[0] in self.dictionary.whitelist.all and not self.typos.everyday(m[0])]
-            view = without(view, [Span(a, _CLAUSE.match(view, a).end(), "", "") for a in commands])
+            view = without(view, [Span(a, self._command_end(view, a), "", "") for a in commands])
             language, out, pos = self.dictionary.language(own), [], 0
             for s in words.hidden(view, self.rules.hide_from_digits, self.dictionary, hidden.__contains__):
-                word = own[s.start:s.end]
+                word, first = own[s.start:s.end], own[s.start].isupper() and _FIRST.search(view, 0, s.start)  # Puhs it now
                 # A name that the session knows is no mistake, and neither is a value: client: fontana
-                if s.label == "WORD" and word not in hidden and words.in_sentence(view, s.start, s.end) and view[max(0, s.start - 9):s.start].rstrip()[-1:] != ":" \
-                        and (right := self.typos.right(word, language)):
-                    out += [own[pos:s.start], right]
+                if (s.label == "WORD" or first) and word.casefold() not in hidden and words.in_sentence(view, s.start, s.end) and view[max(0, s.start - 9):s.start].rstrip()[-1:] != ":" \
+                        and (right := self.typos.right(word[0].lower() + word[1:] if first else word, language, typos.EVERYDAY if first else None)):
+                    out += [own[pos:s.start], right.capitalize() if first else right]
                     pos = s.end
             self.corrected[text] = text.replace(own, "".join(out) + own[pos:], 1)
         return self.corrected[text]
+
+    def _command_end(self, view: str, start: int) -> int:
+        """git switch devel and tell me: a command ends where the sentence goes on."""
+        end = _CLAUSE.match(view, start).end()
+        return next((m.start() for m in _WORD.finditer(view, start, end) if m.start() > start and self.typos.everyday(m[0], typos.LINKS)), end)
 
     def _ordinary(self, value: str) -> bool:
         """password: window is hidden there, but the word window not in the whole session."""
@@ -189,4 +195,4 @@ def load() -> Mode:
     words_ = dictionary.load(off)
     spoken = {dictionary.ALWAYS: words_.common, **words_.languages}
     return Mode(found, words_, hide & found.choices.keys(), typos.Typos(used(typos.files(), off), {name: w.all - w.names for name, w in spoken.items()},
-                                                                      frozenset().union(*(words for f in dictionary.files() for words in (f.plain, f.names)))))
+                                                                      frozenset().union(*(words for f in dictionary.files() for words in (f.plain, f.names))), words_.whitelist.all))

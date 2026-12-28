@@ -232,10 +232,18 @@ class Files(unittest.TestCase):
                                  ("fix it for merluzzetti, client: puhs, in puhs.py", "fix it for WORD, client: WORD, in WORD.py"),
                                  ("run git switch devel now, then chekc it", "run git switch WORD now, then check it"),
                                  ("ok alwyas check ehre and fix the mesage", "ok always check here and fix the message"),
+                                 ("teh lists, wich are teh same", "the lists, which are the same"),
+                                 ("read thsi pdf and list all sensitve data", "read this pdf and list all sensitive data"),  # pdf is no command
+                                 ("ok run git status and tell me waht is wrnog", "ok run git status and tell me what is wrong"),
+                                 ("run docker logs devel, git switch devel", "run docker logs WORD, git switch WORD"), ("kubectl get pods -n devel", "kubectl get pods -n WORD"),
+                                 ("Puhs it now. Tehn chekc the reamde", "Push it now. Then check the readme"),
+                                 ("a geebnral rule, foiudn by me", "a general rule, found by me"),  # two mistakes
+                                 ("write to matteo and caruso", "write to WORD and WORD"),  # no mistakes, although matto and caso are close
                                  ("open ‘annual repotr draft.md’ now", "open ‘annual WORD draft.md’ now"),
                                  ('open "docs/annual repotr draft.md" and `the puhs here`', 'open "docs/annual WORD draft.md" and `the WORD here`')):
                 with self.subTest(text):
                     self.assertEqual(got(text), [wanted])
+            self.assertNotIn("ab", got("see " + "ab" * 1950 + " now")[0])  # no word, and not slow
             # A file with the same text stays as it is
             self.assertEqual(got("please puhs the main one", None, "please puhs the main one"), ["please push the main one", "please WORD the main one"])
             e = engine(mode.load())
