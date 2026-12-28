@@ -176,6 +176,23 @@ class Files(unittest.TestCase):
                 self.assertEqual(sent(f"address {value} (local)"), "address ID (local)")
                 self.assertEqual(sent(f"MAC={value} port"), "MAC=ID port")
 
+    def test_ipv6(self):
+        for value in ("fe80:0:0:0:5c1b:3cff:fe4d:7a21", "fe80::5c1b:9e07:e57d:4842", "fd12:345c:a1e0::7b:903b", "2001:db8::53", "2001:DB8::", "fd12::53", "::5c1b:903b"):
+            with self.subTest(value):
+                self.assertEqual(sent(f"address {value} on wlan0"), "address IP on wlan0")
+                self.assertEqual(sent(f"SRC={value} DST=[{value}]:443"), "SRC=IP DST=[IP]:443")
+                self.assertEqual(sent(f"route {value}/64"), "route IP/64")
+        for text in ("listen on ::1 and ::", "a::b2", "std::vector", "Face::Bed", "x[1::2]", "from 10:20:30 to 11:20:30"):
+            with self.subTest(text):
+                self.assertEqual(sent(text), text)
+
+    def test_dates_of_server_logs(self):
+        year = time.localtime().tm_year
+        for text in (f"[14/Mar/{year}:18:49:09 +0100] up", f"on 14-Mar-{year} up", "12:56:52.042 up", "12:56:52,042 up"):
+            with self.subTest(text):
+                self.assertEqual(sent(text), text)
+                self.assertNotRegex(sent(text, hide={"dates"}).replace("+0100", ""), r"\d|Mar")
+
     def test_uuids_are_hidden_whole(self):
         for value in ("3f9c2a7e-5b1d-4e86-9a0c-7d24b8e1f653", "abcdefab-cdef-4abc-9def-abcdefabcdef"):  # the second has hardly any digits
             with self.subTest(value):
@@ -367,6 +384,26 @@ class BothModes(unittest.TestCase):
         self.assertIn("Use the frobnicate tool 12345.", out["system"][0]["text"])
         self.assertEqual(out["tools"][0]["description"], "Frobnicate it")
         self.assertNotIn("ferretto", json.dumps(out["messages"]))
+
+    def test_a_system_message_in_the_conversation_is_conversation(self):
+        """The client quotes files of the user there. But the AI needs today's date and the names of tools."""
+        today = time.strftime("%Y-%m-%d")
+        text = f"notes.md changed: Quillmarsh is closed, 14.03.2031.\nToday's date is {today}.\nTools:\nWebFetch\nmcp__quillmail__find"
+        for content in (text, [{"type": "text", "text": text}]):
+            with self.subTest(type(content).__name__):
+                e = engine(hide={"dates"})
+                body = {"system": "Use the Quibblex tool.", "messages": [{"role": "user", "content": "hi"}, {"role": "system", "content": content}]}
+                out = anonymize_request(body, e)
+                got = out["messages"][1]["content"]
+                got = got if isinstance(got, str) else got[0]["text"]
+                self.assertNotRegex(got, "(?i)quillmarsh|quillmail|2031")
+                self.assertIn(f"Today's date is {today}.", got)
+                self.assertIn("WebFetch", got)
+                self.assertEqual(e.restore(got), text)
+                self.assertIn("Quibblex", out["system"][0]["text"])
+                name = got.split()[-1]
+                self.assertEqual(restore_input(e, "ToolSearch", {"query": f"select:{name}"})["query"], "select:mcp__quillmail__find")
+                self.assertEqual(restore_input(e, "WebFetch", {"url": name})["url"], name)
 
     def test_the_rest_of_zytto_uses_only_the_front_door(self):
         """zytto/code can be removed: see its README.md."""

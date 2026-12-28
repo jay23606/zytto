@@ -13,3 +13,7 @@ pattern = '(?<![\w:-])(?!(?:(?:00[:-])+00|(?i:(?:ff[:-])+ff))(?![\w:-]))[0-9a-fA
 [[rule]]  # a UUID, also inside the name of a file. Not the empty one
 name = "ID"
 pattern = '(?!0{8}-)[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
+
+[[rule]]  # IPv6, whole or shortened with ::. Not ::1, and not Face::Bed or a::b2, which are code
+name = "IP"
+pattern = '(?<![\w:.])(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?=[a-fA-F:]*\d)(?=(?=[a-fA-F]*\d)[0-9a-fA-F]{4}::|[0-9a-fA-F:]*[0-9a-fA-F]:[0-9a-fA-F])(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,6})?::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,6})?)(?![\w:]|\.\d)'
