@@ -17,7 +17,9 @@ The AI works with placeholders. You see the real values.
 [![Linux, macOS, Windows](https://img.shields.io/badge/runs_on-Linux_%7C_macOS_%7C_Windows-7b3fa8?style=flat-square&labelColor=1b2240)](https://github.com/webinadvance/zytto#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7b3fa8?style=flat-square&labelColor=1b2240)](https://github.com/webinadvance/zytto/blob/main/LICENSE)
 
-<img src="https://raw.githubusercontent.com/webinadvance/zytto/main/assets/how-it-works.gif" width="820" alt="Cartoon: a developer uses Claude Code as usual. A robot on their computer replaces a name, phone and password with placeholders. The AI cloud sees placeholders, and the reply comes back with the real name.">
+<img src="https://raw.githubusercontent.com/webinadvance/zytto/main/assets/code-mode.png" width="820" alt="The same log twice. Left, your log: IP addresses, email, name, phone, address, card, key, password and IBAN are readable. Right, what the AI sees: placeholders in their place, while times, the error, the file and the line stay.">
+
+<sub>Real output of <code>--zytto-code</code>. The values in the log are invented.</sub>
 
 </div>
 
@@ -105,10 +107,6 @@ zytto claude --zytto-code   # or agy, or codex
 
 Code is full of client names: in classes, paths and branches. AI models often take them for ordinary code and let them through.
 This mode works the other way round: **it keeps what is known to be harmless and hides the rest.** No AI model, so it is almost instant.
-
-<img src="https://raw.githubusercontent.com/webinadvance/zytto/main/assets/code-mode.png" width="820" alt="The same log twice. Left, your log: IP addresses, email, name, phone, address, card, key, password and IBAN are readable. Right, what the AI sees: placeholders in their place, while times, the error, the file and the line stay.">
-
-*The values in this log are invented.*
 
 | Your code | What the AI gets |
 |---|---|
