@@ -35,3 +35,8 @@ pattern = '%2[Bb]\d{1,4}(?:(?:%20|%2[Dd]|[+.-])?\d{1,4}){2,7}(?!\w)'
 [[rule]]
 name = "CARD"
 pattern = """(?i:(?<![^\\W_])(?:exp|expiry|expiration|valid_thru|scadenza)(?:[ _-]?date)?)["']?\\s*[:=]\\s*["']?((?:0[1-9]|1[0-2])/(?:20)?\\d\\d)(?![\\w/])"""
+
+# n. 4127/31, S/N 4127, cod. 3308: the word before says that it is the number of something
+[[rule]]
+name = "ID"
+pattern = '(?<![\w.])(?:(?i:n\.|nr\.|n°|no\.|num\.|cod\.|ref\.|rif\.|prot\.)|S/?N:?)[ \u00a0]?((?=(?:[ \u00a0./-]?\d){4})\d++(?:[ \u00a0./-]\d++)*+)(?![/-]?\w)'

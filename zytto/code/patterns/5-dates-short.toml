@@ -1,0 +1,8 @@
+# Dates without a day or a year, after the numbers: the end date of a card is one too
+
+# 16/09, 08/10, 09/2031. Not 3/4 or 10/12, which can be a part of a whole. Not 02/2031 4567, a phone
+[[rule]]
+name = "WHEN"
+pattern = '(?<![\d/.-])(?<!\d{3}[ \u00a0])(?:(?:0[1-9]|1[3-9]|2\d|3[01])/(?:0[1-9]|1[0-2])|1[0-2]/0[1-9]|(?:0?[1-9]|1[0-2])/(?:19|20)\d\d)(?![/.-]?\d)(?![ \u00a0]\d+(?![\d/]))'
+choice = "dates"
+old = true

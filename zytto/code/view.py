@@ -22,3 +22,22 @@ def bare(text: str, tags) -> str:
         if m[0] in tags:
             view[m.start():m.end()] = "\0" * len(m[0])
     return "".join(view)
+
+
+_BROKEN = re.compile(r"(?<=\d-)[ \t]*\r?\n([ \t]*)(?=\d+([-:])?)")
+
+
+def joined(view: str) -> tuple[str, list[int]]:
+    """The text with every number in one piece that goes on in the next line, as in a narrow column of a PDF: 2031-04-\n   17.
+    And where each of its characters stands in the view. Empty if there is none."""
+    places, end = [], 0
+    for m in _BROKEN.finditer(view):
+        line = view[view.rfind("\n", 0, m.start()) + 1:m.start() - 1]
+        if m[2] and not m[1] and line.isdigit():  # the line numbers of grep: 101-\n102-
+            continue
+        places += range(end, m.start())
+        end = m.end()
+    if not end:
+        return "", []
+    places += range(end, len(view))
+    return "".join(view[i] for i in places), places

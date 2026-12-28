@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from functools import lru_cache
 
 from .. import rules as fixed
@@ -17,7 +18,7 @@ from . import config, dictionary, numbers, pieces, rules, typos, words
 from .files import used
 from .rows import NAME, NUMBER, Rows
 from .spelling import change, spell
-from .view import bare, without
+from .view import bare, joined, without
 
 _QUOTED = re.compile(r"""```.*?(?:```|\Z)|`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|(?<!\w)'[^'\n]*'(?!\w)""", re.S)  # code, and names of files with spaces
 _WORD, _CLAUSE = re.compile(r"(?<![^\s(])[a-z][\w.+-]*(?= )"), re.compile(r"(?:(?![,;.!?](?:\s|\Z)).)*")  # git switch devel, then
@@ -40,7 +41,23 @@ def _told(view: str) -> tuple[Span, ...]:
 
 def _apart(spans, others) -> list[Span]:
     """The spans that touch none of the others."""
-    return [s for s in spans if not any(o.start < s.end and s.start < o.end for o in others)]
+    held = bytearray(max((o.end for o in others), default=0))
+    for o in others:
+        held[o.start:o.end] = b"\1" * (o.end - o.start)
+    return [s for s in spans if not any(held[s.start:s.end])]
+
+
+def _fused(spans: list[Span]) -> list[Span]:
+    """Spans that overlap become one: a number that goes on in the next line, and the part of it that was found alone."""
+    out: list[Span] = []
+    for s in sorted(spans, key=lambda s: (s.start, -s.end)):
+        if out and s.start < out[-1].end:
+            p = out[-1]
+            best = min(p, s, key=lambda x: (x.label != "SECRET", x.start - x.end))
+            s = Span(p.start, max(p.end, s.end), best.label, best.source)
+            out.pop()
+        out.append(s)
+    return out
 
 
 class Mode:
@@ -82,6 +99,7 @@ class Mode:
         """Everything that is hidden in the text. known: what is private for other reasons. tags: the placeholders of this session.
         hidden: the values behind them."""
         view, shortest, readable = bare(text, tags), self.rules.hide_from_digits, self.dictionary.base.readable
+        broken = self._over_lines(view, shortest, readable)
         known = self._widen(view, known)
         # A user name that is an ordinary word, such as /home/rose, is hidden only there
         known += _apart((s for s in merge(view, list(_told(view))) if self._ordinary(view[s.start:s.end])), known)
@@ -95,7 +113,7 @@ class Mode:
         unknown = list(words.hidden(without(view, numbers.with_letters(view, shortest)), shortest, self.dictionary, hidden.__contains__))
         names = [s for s in (*known, *found, *unknown) if s.label in self.names or s.label == "WORD" and text[s.start].isupper()]
         view = without(without(without(view, unknown), names, NAME), long, NUMBER)
-        return [*known, *found, *long, *unknown, *self.rows.hidden([row for step in self.in_rows for row in step(view)])]
+        return _fused([*known, *found, *long, *unknown, *broken, *self.rows.hidden([row for step in self.in_rows for row in step(view)])])
 
     def without_typos(self, text: str, own: str, engine) -> str:
         """A message with small mistakes of the user corrected, see typos.py. own: the part that the user typed. A long one is a pasted text.
@@ -137,19 +155,31 @@ class Mode:
             view = without(view, found) if found else view
         return view, out
 
+    def _over_lines(self, view: str, shortest: int, readable) -> Iterator[Span]:
+        """Dates and numbers that are broken at the end of a line."""
+        whole, places = joined(view)
+        rest, found = self._specific(whole)
+        for s in (*found, *numbers.hidden(rest, shortest, readable)):
+            start, end = places[s.start], places[s.end - 1] + 1
+            if end - start > s.end - s.start:
+                yield Span(start, end, s.label, s.source)
+
     def _widen(self, view: str, known: list[Span]) -> list[Span]:
         """A known value that is only a part of what the files describe, such as a name in an email, gives way to the whole."""
         if not known:
             return []
-        held = bytearray(len(view))
+        holder: list[Span | None] = [None] * len(view)  # of each character
         for s in known:
-            held[s.start:s.end] = b"\1" * (s.end - s.start)
+            holder[s.start:s.end] = [s] * (s.end - s.start)
+        left = dict.fromkeys(known)
         for whole in self._specific(view)[1]:
-            if any(held[whole.start:whole.end]):
-                inside = [s for s in known if s.start < whole.end and whole.start < s.end]
-                if all(whole.start <= s.start and s.end <= whole.end and s.label != "SECRET" for s in inside):
-                    known = [s for s in known if s not in inside] + [whole]
-        return list(known)
+            inside = {s for s in holder[whole.start:whole.end] if s}
+            if inside and all(whole.start <= s.start and s.end <= whole.end and s.label != "SECRET" for s in inside):
+                for s in inside:
+                    left.pop(s, None)
+                left[whole] = None
+                holder[whole.start:whole.end] = [whole] * (whole.end - whole.start)
+        return list(left)
 
 
 def load() -> Mode:

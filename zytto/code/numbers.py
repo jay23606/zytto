@@ -31,7 +31,7 @@ def hidden(view: str, shortest: int, known: Callable[[str], bool]) -> Iterator[S
 
 
 def _numbers(row: re.Match) -> list[re.Match]:
-    """0425 555 018 is one number. But nobody leaves a single digit in the middle of one: 0 0 1200 630 are four."""
+    """0425 555 018 is one number. But nobody leaves a single digit in the middle of one: 0 0 1200 630 are four. With - it is one: 48-002917-0."""
     groups = list(_GROUP.finditer(row.string, *row.span()))
-    several = any(len(g[0]) == 1 for g in groups[1:]) and any(len(g[0]) > 1 for g in groups)
+    several = "-" not in row[0] and any(len(g[0]) == 1 for g in groups[1:]) and any(len(g[0]) > 1 for g in groups)
     return groups if several else [row]

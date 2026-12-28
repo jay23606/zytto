@@ -251,6 +251,28 @@ class Files(unittest.TestCase):
         with patch.object(config, "load", lambda: (set(), {"languages/en.txt"})):  # a right word of a list that is switched off
             self.assertNotRegex(got("git push origin main")[0], "origine|mani")
 
+    def test_numbers_and_dates_of_a_document(self):
+        """The narrow column of a PDF breaks them at the end of a line."""
+        def sent(text: str) -> str:
+            e = engine(mode.load())
+            out = anonymize_request({"messages": [{"role": "user", "content": text}]}, e)["messages"][0]["content"]
+            self.assertEqual(e.restore(out), text)
+            return re.sub(r"_[0-9a-f]{8}", "", out)
+        with patch.object(config, "load", lambda: ({"dates"}, set())):
+            for text, wanted in (("in | `02_docs.../2031-04-\n              17_note.txt` |", "in | `02_docs.../WHEN_note.txt` |"), ("on 2031-\n  04-17 or", "on WHEN or"),
+                                 ("from 16/09 to 30/01, 09/2031", "from WHEN to WHEN, WHEN"), ("in feb 2031, giu–ott 2031, 2029–2036", "in WHEN, WHEN, WHEN"), ("set 2031 6707", "set ID")):
+                with self.subTest(text):
+                    self.assertEqual(sent(text), wanted)
+            for text in ("10/12 passed, 12/12 ok", "3/4 of 16/9, 24/7"):
+                with self.subTest(text):
+                    self.assertEqual(sent(text), text)
+        with patch.object(config, "load", lambda: (set(), set())):
+            for text, wanted in (("on 2031-04-\n   17 or", "on 2031-04-\n   17 or"), ("no 37-\n      418206 is", "no ID is"), ("S/N 48-002917-0", "S/N ID"),
+                                 ("n. 4127/31, cod. 3308", "n. ID, cod. ID"), ("born Feb 1984, 09/1984", "born WHEN, WHEN"), ("Tel. 02/2031 4567", "Tel. ID"),
+                                 ("ref. 4821 5678", "ref. ID"), ("Tel. 02/2031\u00a04567", "Tel. ID"), ("S/N 4821-XK-57", "S/N ID"), ("ref. 4821-\n    5678", "ref. ID"), ("101-\n102-\n103-\n104:", "101-\n102-\n103-\n104:"), ("line n. 12, no. 404", "line n. 12, no. 404")):
+                with self.subTest(text):
+                    self.assertEqual(sent(text), wanted)
+
     def test_streets_postcodes_and_the_rest_of_a_log(self):
         for text, wanted in (("line1: 318 Hollow Birch Terrace, Apt 7C, ok", "line1: ADDRESS, ok"), ("at 44 Sample Street.", "at ADDRESS"), ("?zip=60614&x=1", "?zip=ADDRESS&x=1"),
                              ('"postal_code":"40121"', '"postal_code":"ADDRESS"'), ("postcode='EC1A 9ZZ'", "postcode='ADDRESS'"), ("mail=rosa.verdi%40example.test;", "mail=EMAIL;"),

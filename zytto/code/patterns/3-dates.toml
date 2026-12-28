@@ -40,3 +40,9 @@ name = "WHEN"
 pattern = '\d{1,2}(?:/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/|-(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-)(?:19|20)\d\d(?::\d\d:\d\d:\d\d)?'
 choice = "dates"
 old = true
+
+# 2029–2036
+[[rule]]
+name = "WHEN"
+pattern = '(?<![\d.])(?:19|20)\d\d ?– ?(?:19|20)\d\d(?!\d)'
+choice = "dates"

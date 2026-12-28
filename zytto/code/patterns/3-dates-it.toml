@@ -17,3 +17,10 @@ name = "WHEN"
 pattern = '(?i:\d{1,2} (?:gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)\.? \d{4}|(?:gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic) {1,2}\d{1,2}(?= \d\d:\d\d))'
 choice = "dates"
 old = true
+
+# feb 2031, giu–ott 2031
+[[rule]]
+name = "WHEN"
+pattern = '(?i:(?:(?:gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)\.? ?[–-] ?)?(?:gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)\.? (?:19|20)\d\d)(?![ \u00a0/.-]?\d)'
+choice = "dates"
+old = true
