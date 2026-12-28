@@ -24,20 +24,23 @@ def bare(text: str, tags) -> str:
     return "".join(view)
 
 
-_BROKEN = re.compile(r"(?<=\d-)[ \t]*\r?\n([ \t]*)(?=\d+([-:])?)")
+_BROKEN = re.compile(r"(?<=\d-)[ \t]*\r?\n([ \t]*)(?=\d+([-:])?)|(?<=[^\W\d_]{3})[ \t]*\r?(\n)[ \t]*(?=(?:19|20)\d\d(?!\d))")
 
 
 def joined(view: str) -> tuple[str, list[int]]:
-    """The text with every number in one piece that goes on in the next line, as in a narrow column of a PDF: 2031-04-\n   17.
+    """The text with everything in one piece that goes on in the next line, as in a narrow column of a PDF: 2031-04-\n   17, or April\n   2031.
     And where each of its characters stands in the view. Empty if there is none."""
-    places, end = [], 0
+    parts, places, end = [], [], 0
     for m in _BROKEN.finditer(view):
         line = view[view.rfind("\n", 0, m.start()) + 1:m.start() - 1]
         if m[2] and not m[1] and line.isdigit():  # the line numbers of grep: 101-\n102-
             continue
+        parts.append(view[end:m.start()])
         places += range(end, m.start())
+        if m[3]:
+            parts.append(" ")
+            places.append(m.start(3))
         end = m.end()
     if not end:
         return "", []
-    places += range(end, len(view))
-    return "".join(view[i] for i in places), places
+    return "".join(parts) + view[end:], places + list(range(end, len(view)))

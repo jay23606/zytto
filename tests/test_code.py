@@ -259,7 +259,7 @@ class Files(unittest.TestCase):
             self.assertEqual(e.restore(out), text)
             return re.sub(r"_[0-9a-f]{8}", "", out)
         with patch.object(config, "load", lambda: ({"dates"}, set())):
-            for text, wanted in (("in | `02_docs.../2031-04-\n              17_note.txt` |", "in | `02_docs.../WHEN_note.txt` |"), ("on 2031-\n  04-17 or", "on WHEN or"),
+            for text, wanted in (("in | `02_docs.../2031-04-\n              17_note.txt` |", "in | `02_docs.../WHEN_note.txt` |"), ("on 2031-\n  04-17 or", "on WHEN or"), ("in feb\n     2031, 3 April \n 2031 or", "in WHEN, WHEN or"),
                                  ("from 16/09 to 30/01, 09/2031", "from WHEN to WHEN, WHEN"), ("in feb 2031, giu–ott 2031, 2029–2036", "in WHEN, WHEN, WHEN"), ("set 2031 6707", "set ID")):
                 with self.subTest(text):
                     self.assertEqual(sent(text), wanted)
@@ -267,7 +267,7 @@ class Files(unittest.TestCase):
                 with self.subTest(text):
                     self.assertEqual(sent(text), text)
         with patch.object(config, "load", lambda: (set(), set())):
-            for text, wanted in (("on 2031-04-\n   17 or", "on 2031-04-\n   17 or"), ("no 37-\n      418206 is", "no ID is"), ("S/N 48-002917-0", "S/N ID"),
+            for text, wanted in (("on 2031-04-\n   17 or", "on 2031-04-\n   17 or"), ("in feb\n   2031, born feb\n   1984", "in feb\n   2031, born WHEN"), ("total\n2048 bytes", "total\n2048 bytes"), ("no 37-\n      418206 is", "no ID is"), ("S/N 48-002917-0", "S/N ID"),
                                  ("n. 4127/31, cod. 3308", "n. ID, cod. ID"), ("born Feb 1984, 09/1984", "born WHEN, WHEN"), ("Tel. 02/2031 4567", "Tel. ID"),
                                  ("ref. 4821 5678", "ref. ID"), ("Tel. 02/2031\u00a04567", "Tel. ID"), ("S/N 4821-XK-57", "S/N ID"), ("ref. 4821-\n    5678", "ref. ID"), ("101-\n102-\n103-\n104:", "101-\n102-\n103-\n104:"), ("line n. 12, no. 404", "line n. 12, no. 404")):
                 with self.subTest(text):
