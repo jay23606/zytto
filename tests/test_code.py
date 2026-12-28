@@ -177,7 +177,7 @@ class Files(unittest.TestCase):
                 self.assertEqual(sent(f"MAC={value} port"), "MAC=ID port")
 
     def test_ipv6(self):
-        for value in ("fe80:0:0:0:5c1b:3cff:fe4d:7a21", "fe80::5c1b:9e07:e57d:4842", "fd12:345c:a1e0::7b:903b", "2001:db8::53", "2001:DB8::", "fd12::53", "::5c1b:903b"):
+        for value in ("fe80:0:0:0:1a2b:3cff:fe4d:5e6f", "fe80::1a2b:3c4d:5e6f:7a8b", "fd12:3456:789a::1c:2d3e", "2001:db8::53", "2001:DB8::", "fd12::53", "::1a2b:3c4d"):
             with self.subTest(value):
                 self.assertEqual(sent(f"address {value} on wlan0"), "address IP on wlan0")
                 self.assertEqual(sent(f"SRC={value} DST=[{value}]:443"), "SRC=IP DST=[IP]:443")
