@@ -205,6 +205,18 @@ class Files(unittest.TestCase):
                 self.assertEqual(sent(text), text)
                 self.assertNotRegex(sent(text, hide={"dates"}).replace("+0100", ""), r"\d|Mar")
 
+    def test_lists_of_folders_and_firewall_logs(self):
+        year = time.localtime().tm_year
+        for text in ("drwxr-xr-x 2 root adm 4096 28 dic 11.54 log", f"drwx------ 2 root root 4096 12 ott {year} log", "lrwxrwxrwx srwxr-xr-x drwxrwxrwt+ -rwsr-xr-x",
+                     "OUT= LEN=32 TOS=0x00 TTL=64 PROTO=UDP", "ROCm and systemd-journald"):
+            with self.subTest(text):
+                self.assertEqual(sent(text), text)
+        self.assertEqual(sent("LEN=32 QUARZOLINA=0x00"), "LEN=32 WORD=0x00")  # a key, and not a name of two words
+        self.assertEqual(sent("OWNER=Redwood Quarzolina"), "OWNER=NAME NAME")
+        for text in ("4096 28 dic 11.54 log", "4096 dic 28 11:54 log"):
+            with self.subTest(text):
+                self.assertEqual(sent(text, hide={"dates"}), "4096 WHEN log")
+
     def test_uuids_are_hidden_whole(self):
         for value in ("3f9c2a7e-5b1d-4e86-9a0c-7d24b8e1f653", "abcdefab-cdef-4abc-9def-abcdefabcdef"):  # the second has hardly any digits
             with self.subTest(value):

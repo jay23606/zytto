@@ -11,7 +11,7 @@ NAME, NUMBER = "\1", "\2"  # what stands in the view for a hidden name and for a
 
 # Words with a capital, short forms such as S.p.A., numbers
 _PART = r"(?:[A-ZÀ-Þ](?:\.\w{1,3})+\.?|[A-ZÀ-Þ]\w{0,2}\.(?=[ ])|[A-ZÀ-Þ\x01][\w\x01'\u2019-]*|\x02+|\d\w*+(?![.,:]\d|[%+]))"
-_ROW = re.compile(rf"(?<![\w\x01\x02/\\@.,-]){_PART}(?:[ ](?:&[ ])?{_PART})+")  # \2 Evergreen \1, Bramble & Co. Retail \1, \1 M. \1
+_ROW = re.compile(rf"(?<![\w\x01\x02/\\@.,-]){_PART}(?:[ ](?:&[ ])?{_PART})+(?![\w\x01\x02'\u2019-]*=)")  # not TOS in LEN=32 TOS=0, a key. \2 Evergreen \1, Bramble & Co. Retail \1, \1 M. \1
 _READABLE = r"[A-ZÀ-Þ\d][^\s\x01\x02&-]*"
 _WORD = re.compile(r"(?:(?<!\S)|(?<=['\u2019]))[A-ZÀ-Þ][a-zß-ÿ]+(?!\w)")  # Blue, but not LEFT JOIN or AppState
 _SENTENCE = re.compile(r"[a-zß-ÿ][,)]? $")  # what stands before a name inside a sentence

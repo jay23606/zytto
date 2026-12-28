@@ -3,11 +3,11 @@
 # languages
 python java javascript typescript ecmascript coffeescript golang rust kotlin swift* scala* clojure erlang elixir* haskell* ocaml fsharp csharp vb vba
 php perl ruby* lua julia* matlab octave* fortran cobol pascal* delphi ada* lisp scheme racket prolog groovy dart zig nim solidity vhdl verilog
-html xhtml css scss sass sql plsql tsql graphql bash zsh ksh powershell awk sed latex tex markdown asciidoc wasm webassembly cuda opencl glsl hlsl
+html xhtml css scss sass sql plsql tsql graphql bash zsh ksh powershell awk sed latex tex markdown asciidoc wasm webassembly cuda rocm opencl glsl hlsl
 
 # systems
 linux unix windows macos ios ipados watchos tvos android chromeos ubuntu debian fedora centos rhel archlinux manjaro cachyos opensuse alpine gentoo
-nixos kali* freebsd openbsd netbsd solaris aix msdos wsl gnome kde plasma xfce wayland xorg hyprland systemd grub busybox symbian darwin* posix
+nixos kali* freebsd openbsd netbsd solaris aix msdos wsl gnome kde plasma xfce wayland xorg hyprland systemd journald grub busybox symbian darwin* posix
 
 # web and app frameworks
 react reactjs redux nextjs vuejs vue nuxt angular angularjs svelte sveltekit solidjs jquery bootstrap tailwind tailwindcss webpack vite rollup esbuild

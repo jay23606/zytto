@@ -5,6 +5,12 @@ pattern = '(?i:\d{1,2}°? (?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|
 choice = "dates"
 old = true
 
+# 28 dic 11.54, dic 28 11:54: the list of a folder
+[[rule]]
+name = "WHEN"
+pattern = '(?i:(?:\d{1,2} (?:gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)|(?:gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic) {1,2}\d{1,2}) {1,2}[0-2]\d[.:][0-5]\d)(?![.:]?\d)'
+choice = "dates"
+
 # The short months, only with a year or before a time as in a system log: set 10 can be code
 [[rule]]
 name = "WHEN"

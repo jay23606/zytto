@@ -1,7 +1,7 @@
 # Short forms, file types and words of computing that are in no dictionary.
 
 # general
-api apis sdk cli gui ui ux ide os cpu gpu tpu npu ram rom ssd hdd nvme usb hdmi vga dvi bios uefi tpm pcie sata lan wan* wlan vlan nas nat vpn vps vm vms
+api apis sdk cli gui ui ux ide os cpu gpu tpu npu ram rom ssd hdd nvme usb hdmi vga dvi bios uefi tpm pcie sata lan wan* wlan vlan tos adm nas nat vpn vps vm vms
 app apps admin admins sysadmin devops devsecops mlops finops gitops sre qa ci cd cicd poc mvp kpi kpis sla slas slo slos sli okr crm erp cms lms hr it
 saas paas iaas faas baas iot ai ml dl nlp llm llms rag ocr tts stt asr agi genai chatbot chatbots cv ar vr xr
 backend frontend fullstack middleware microservice microservices serverless monorepo repo repos codebase refactor refactoring changelog readme

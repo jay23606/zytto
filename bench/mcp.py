@@ -109,7 +109,7 @@ def main():
             web.kill()
             web.wait()
         shutil.rmtree(top, ignore_errors=True)
-    sent = "\n".join(seen)
+    sent = re.sub(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", "", "\n".join(seen))  # the random IDs of a client can hold 8721 by chance
     print(*(c.stdout.strip() + c.stderr.strip() for c in chosen), r.stderr.strip()[-1500:], r.stdout.strip()[-500:], sep="\n")
     got = lambda server, tool: next((args for s, t, args in calls if (s, t) == (server, tool)), None)
     search = {s: (got(s, "search_threads") or {}).get("query", "") for s in ("mail", "online")}

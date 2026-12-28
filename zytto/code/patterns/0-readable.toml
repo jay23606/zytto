@@ -16,6 +16,11 @@ pattern = '(?:CVE-\d{4}-\d{4,7}|(?:RFC|PEP|ISO|IEC|ECMA|CWE|GHSA)[ -]?\d{1,6}(?:
 readable = true
 pattern = '''[Mm](?:[\s,]*+-?(?:\d++\.?\d*+|\.\d++)){2,}+(?:[\s,]*+(?:[Zz]|[LlHhVvCcSsQqTtAaMm](?:[\s,]*+-?(?:\d++\.?\d*+|\.\d++))++))++'''
 
+# drwxr-xr-x: who may read a file
+[[rule]]
+readable = true
+pattern = '(?<![\w-])[-dlbcsp](?:[r-][w-][xsS-]){2}[r-][w-][xtT-](?![\w-])'
+
 # Today's date is 2030-01-31: a client tells the AI, which needs it
 [[rule]]
 readable = true
