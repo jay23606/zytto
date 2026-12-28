@@ -41,6 +41,18 @@ class AuditTests(unittest.TestCase):
                             ("invented.person@anthropic.com", "invented")):
             self.assertNotIn(value, self.e.anonymize_many([(text, False)])[0], text)
 
+    def test_addresses_of_network_cards(self):
+        for value in ("02:1b:f4:7d:2e:a6", "02:1B:F4:7D:2E:A6", "02-1B-F4-7D-2E-A6", "02:1b:f4:7d:2e:a6:06:9e:c1:4b:7f:d2:08:00", "ff:ff:ff:ff:ff:ff:02:1b:f4:7d:2e:a6:08:00",
+                      "02:1b:f4:ff:fe:7d:2e:a6", "3d:07:c2:5e:91:ab:14:f8:6c:20:d9:73:be:45:0a:e7"):
+            for text in (f"wlan0: authenticate with {value} (try 1/3)", f"AP,{value},-69", f"IN=wlan0 OUT= MAC={value} LEN=60"):
+                with self.subTest(text):
+                    out = self.e.anonymize_many([(text, False)])[0]
+                    self.assertNotIn(value[-8:], out)
+                    self.assertEqual(self.e.restore(out), text)
+        for text in ("00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff", "FF-FF-FF-FF-FF-FF"):  # nobody's
+            with self.subTest(text):
+                self.assertEqual(self.e.anonymize_many([(text, False)])[0], text)
+
     def test_ordinary_text_stays(self):
         for text in ("A B C D E F", "OTP_LENGTH = 100000", "pin 13 on the board", "00:00:00:00:00:00", "commit 1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d",
                      "seed: 42", "the seed value is used to start the run", "at 12:30:45:10", "noreply@anthropic.com", "security code review 2026 notes"):
