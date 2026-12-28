@@ -161,7 +161,7 @@ def check_options(options: set[str], adapter: adapters.Adapter) -> None:
     if strict and images:
         raise SystemExit("[zytto] strict mode cannot send unchecked attachments")
     if code_mode.OPTION in options:
-        code_mode.check(adapter.name, options)
+        code_mode.check(options)
     if review or "--zytto-preview" in options:
         if problem := system.window_problem():
             raise SystemExit(f"[zytto] {problem}. Use --no-review to mask automatically without questions")

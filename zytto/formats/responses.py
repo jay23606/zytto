@@ -21,6 +21,7 @@ FILES = {"input_image", "input_file", "input_audio"}
 _SEALED = {"reasoning", "compaction", "context_compaction", "agent_message"}
 _ITEMS = CALLS | RESULTS | _SEALED | {"message", "local_shell_call", "web_search_call", "tool_search_call", "tool_search_output",
                                       "additional_tools", "compaction_trigger", "configuration_update", "item_reference"}
+_CLIENT = {"additional_tools", "tool_search_output", "configuration_update"}  # tools and settings, not the conversation
 _TEXT = {"input_text", "output_text", "text", "summary_text", "reasoning_text"}
 # Any other kind of tool runs at the provider and could read there what was never masked, such as a connector.
 _TOOLS = {"function", "custom", "namespace", "tool_search", "web_search", "local_shell"}
@@ -349,14 +350,18 @@ class Responses(Format):
         for item in items:
             if isinstance(item, dict) and item.get("type") in RESULTS and isinstance(item.get("output"), dict):
                 output = _readable(item["output"])
-                item["output"] = [output] if str(output.get("type")) in _TEXT and isinstance(output.get("text"), str) else output
+                text = str(output.get("type")) in _TEXT and isinstance(output.get("text"), str)
+                item["output"] = [output] if text and len(output) == 2 else c.as_text(output) or ([output] if text else output)
         results = _results(items, self.tools)
         received = Received(engine, results)
         for server, item in results:
             _hide_windows(engine, item, server)
 
         for item in items:
+            first = len(c.slots)
             c.item(item)
+            if item["type"] not in _CLIENT and item.get("role") not in ("developer", "system"):
+                c.heard(first)
         c.documents.update(_prompts(items))
         if body.get("tools"):
             body["tools"] = c.tools(body["tools"])

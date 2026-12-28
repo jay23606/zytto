@@ -14,6 +14,7 @@ from .engine import Engine
 from .paths import path_stems
 from .privacy import mask_typed
 from .rules import SECRET_KEY, SHORT_CODE_KEY, number_label, secret_value
+from .typed import unescape
 
 # Short arguments of file tools, where the models have nothing to find.
 LIGHT_KEYS = {"file_path", "path", "notebook_path", "pattern", "glob", "type", "output_mode", "subagent_type"}
@@ -41,6 +42,10 @@ class Collector:
         if not isinstance(box[key], str):
             raise Blocked(f"expected text, found {type(box[key]).__name__}")
         self.slots.append((box, key, box[key], models))
+
+    def heard(self, first: int) -> None:
+        """Every text since then is part of the conversation, not an instruction or a tool of the client."""
+        self.said.update(text for _, _, text, _ in self.slots[first:])
 
     def strings(self, box, models: bool) -> None:
         if isinstance(box, dict):
@@ -70,12 +75,29 @@ class Collector:
         for key, value in box.items() if isinstance(box, dict) else enumerate(box):
             if isinstance(value, (dict, list)):
                 self.note_secrets(value)
+            elif is_short_code(key, value):
+                self.secrets.append(str(value).removesuffix(".0"))
             elif isinstance(value, str):
                 if isinstance(key, str) and SHORT_CODE_KEY.search(key) and re.fullmatch(r"\d{3,8}", value):
                     self.secrets.append(value)
                 if isinstance(key, str) and SECRET_KEY.search(key) and secret_value(value, 4) and value.lower() not in rules.DUMMY:
                     self.secrets.append(value)
                 self.secrets += [value[s.start:s.end] for s in rules.detect(value) if s.label == "SECRET"]
+
+    def files(self, data) -> None:
+        """Puts the text of every file into the data, in its place. Only for a format where a result can still hold some."""
+
+    def as_text(self, data) -> str | None:
+        """Data that a tool returned, as JSON text, or None if it stays as it is. With --zytto-code a field can be called like a client:
+        as text its names and numbers are judged like everything else. What only the name of a field tells is noted before."""
+        if not self.engine.code:
+            return None
+        self.files(data)
+        unescape(data)
+        before = len(self.secrets)
+        self.note_secrets(data)
+        self.secrets += [j for s in self.secrets[before:] if (j := json.dumps(s, ensure_ascii=False)[1:-1]) != s]
+        return json.dumps(data, ensure_ascii=False)
 
     def schema(self, node, name: str = "") -> None:
         """Names and types are code. Descriptions, defaults and everything else a programmer can write are text."""
@@ -116,11 +138,11 @@ class Collector:
         pending = self.replayed
         while stale := [x for x in pending if self.leaks(x[0][x[1]])]:
             pending = [x for x in pending if not any(x is y for y in stale)]
-            again = type(self)(self.engine, self.allow_images, self.protocol)
+            again = Collector(self.engine, self.allow_images, self.protocol)
             for box, key, real in stale:
                 box[key] = real
                 again.strings(real, False)
-            again.said = {text for _, _, text, _ in again.slots}
+            again.heard(0)
             again.apply()
             self.slots += again.slots
         self.sweep()
@@ -181,7 +203,7 @@ def note_numbers(engine: Engine, tool) -> None:
         if not isinstance(node, dict):
             return
         kinds = node.get("type")
-        if "integer" in [str(k).lower() for k in (kinds if isinstance(kinds, list) else [kinds])]:
+        if {"integer", "number"} & {str(k).lower() for k in (kinds if isinstance(kinds, list) else [kinds])}:
             whole.add((tool.get("name"), path))
         walk(node.get("items"), path)
         fields = node.get("properties")

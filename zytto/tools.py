@@ -6,7 +6,8 @@ import re
 from .patternfiles import PATTERNS
 from .policy import LABELS, PLACEHOLDER
 
-LOCAL_TOOLS = {"Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "Glob", "Grep", "LSP", "TodoWrite", "TaskCreate",
+FILE_TOOLS = {"Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "Glob", "Grep"}
+LOCAL_TOOLS = FILE_TOOLS | {"LSP", "TodoWrite", "TaskCreate",
                "TaskUpdate", "TaskGet", "TaskList", "TaskStop", "Agent", "Task", "AskUserQuestion", "ExitPlanMode",
                "EnterWorktree", "ExitWorktree", "Skill", "StructuredOutput", "SubagentHandback", "ReportFindings", "ToolSearch"}
 SHELL_TOOLS = {"Bash", "Monitor", "PowerShell"}

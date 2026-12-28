@@ -26,11 +26,12 @@ def _told(view: str) -> tuple[Span, ...]:
     """Passwords, user names, companies and the columns of tables, as the rules of the normal mode find them."""
     out = []
     for s in fixed.detect(view):
-        value = view[s.start:s.end]
-        if s.label != "ORG":  # a company can end with a full stop, S.r.l., but another value ends before that of the sentence
-            value = value.rstrip(".,;:")
-        if s.label in _TOLD and value and value.lower() not in COMMON:
-            out.append(Span(s.start, s.start + len(value), s.label, s.source))
+        for part in re.finditer(r"^[^\0]+$|^[^\0]*\w(?=\0)|(?<=\0)\w[^\0]*", view[s.start:s.end]):  # what touches a placeholder can belong to it, but not "} or ;echo
+            value = part[0]
+            if s.label != "ORG":  # a company can end with a full stop, S.r.l., but another value ends before that of the sentence
+                value = value.rstrip(".,;:")
+            if s.label in _TOLD and value and value.lower() not in COMMON:
+                out.append(Span(s.start + part.start(), s.start + part.start() + len(value), s.label, s.source))
     return tuple(out)
 
 

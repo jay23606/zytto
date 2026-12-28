@@ -13,7 +13,7 @@ from .patternfiles import PATTERNS
 from .policy import LABELS, PLACEHOLDER
 from .servers import plain
 from .shell import powershell_quote, quote as shell_quote, script_for
-from .tools import LOCAL_TOOLS, SHELL_TOOLS, visible_labels
+from .tools import FILE_TOOLS, LOCAL_TOOLS, SHELL_TOOLS, visible_labels
 from .typed import in_search, quote_in_search
 
 _HANDLE = PATTERNS.regex("(?i){handle_field}$")
@@ -55,7 +55,7 @@ def restore_input(engine: Engine, tool: str, original, declared: str | None = No
         if isinstance(value, str):
             if (number := _window_number(engine, tool, key, value)) is not None:
                 return number
-            whole = (declared or tool, path) in engine.int_args and PLACEHOLDER.fullmatch(value)
+            whole = (declared or tool, path) in engine.int_args
             quote = word or (powershell_quote if tool == "PowerShell" else _in_shell) if tool in SHELL_TOOLS and key in _COMMAND else _in_regex if tool == "Grep" and (key == "pattern" or key == "Query" and original.get("IsRegex")) else None
             handle = isinstance(key, str) and bool(_HANDLE.search(key))
             if server_of(tool) and in_search(key):
@@ -63,11 +63,9 @@ def restore_input(engine: Engine, tool: str, original, declared: str | None = No
             if tool in LOCAL_TOOLS and key in ("file_path", "path", "notebook_path") and (tag := PLACEHOLDER.search(value)) \
                     and re.match(r"/|\\\\|[A-Za-z]:[\\/]", engine.by_tag.get(tag[0], "")):
                 value = value[tag.start():]  # a folder guessed in front of a placeholder that is an absolute path
-            identifier = tool in {"Read", "Write", "Edit", "MultiEdit", "Glob", "Grep", "NotebookEdit"} and key in {
-                "file_path", "path", "notebook_path", "pattern", "glob", "content", "old_string", "new_string", "new_source"}
-            shown = engine.restore(value, labels, quote, own | typed, handle, identifier=identifier)
-            if whole and shown != value and re.fullmatch(r"0|[1-9]\d{0,18}", shown):
-                return int(shown)
+            shown = engine.restore(value, labels, quote, own | typed, handle, identifier=tool in FILE_TOOLS)
+            if whole and shown != value and re.fullmatch(r"-?(?:0|[1-9][0-9]{0,18})(?:\.[0-9]{1,17})?(?:[eE][+-]?[0-9]{1,2})?", shown):
+                return json.loads(shown)
             return shown
         if isinstance(value, list):
             if tool not in SHELL_TOOLS or key not in _COMMAND:

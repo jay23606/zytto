@@ -5,11 +5,14 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
+from bench.code import built_in
 from bench.through import agy_request, anonymize_request, codex_request
+from zytto.collect import Collector
 from zytto import WINDOWS, adapters, formats, restore
 from zytto.adapters import agy, codex
 from zytto.check import ResidualData
 from zytto.engine import Engine
+from zytto.policy import PLACEHOLDER
 from zytto.spans import Span
 from bench import corpus
 
@@ -73,6 +76,12 @@ def through_codex(text, place, engine):
     codex_request(body, engine)
     return {"prompt": prompt["content"][0]["text"], "system": body["instructions"], "tool description": tool["description"],
             "tool call": json.loads(call["arguments"])["content"], "tool result": result["output"]}[place]
+
+
+def code_engine():
+    engine = Engine([], b"k" * 32)
+    engine.code = built_in()
+    return engine
 
 
 THROUGH = {"claude": through_claude, "agy": through_agy, "codex": through_codex}
@@ -164,6 +173,104 @@ class ConnectorTests(unittest.TestCase):
                 else:
                     with self.assertRaises(ResidualData):
                         agy.ADAPTER.harmless(replace(route, check=lambda _: None), body, engine)
+
+    def test_code_mode_hides_the_conversation_and_not_the_instructions(self):
+        text = "class HouseOfVellorix { merluzzetti = 4821337; } // Falquernetti"
+        for name, through in THROUGH.items():
+            for place in ("prompt", "tool call", "tool result"):
+                with self.subTest(client=name, place=place):
+                    engine = code_engine()
+                    sent = through(text, place, engine)
+                    self.assertEqual(PLACEHOLDER.sub(lambda m: m[0][:-9], sent), "class HouseOfNAME { WORD = ID; } // NAME")
+                    self.assertEqual(engine.restore(sent), text)
+            for place in ("system", "tool description"):
+                with self.subTest(client=name, place=place):
+                    self.assertEqual(through("Use the frobnicate tool", place, code_engine()), "Use the frobnicate tool")
+
+    def test_code_mode_edits_files_with_the_tools_of_every_client(self):
+        """A new spelling of a hidden name reaches the file, never a command. Sent back, the call is masked again."""
+        for name, tool, args in (("claude", "Write", lambda s, t: {"file_path": f"/p/{s}.py", "content": f"class {t}: pass"}),
+                                 ("agy", "write_to_file", lambda s, t: {"TargetFile": f"/p/{s}.py", "CodeContent": f"class {t}: pass"}),
+                                 ("agy", "replace_file_content", lambda s, t: {"TargetFile": f"/p/{s}.py", "TargetContent": t, "ReplacementContent": s}),
+                                 ("codex", "apply_patch", lambda s, t: {"input": f"*** Begin Patch\n*** Add File: {s}.py\n+class {t}: pass\n*** End Patch"})):
+            with self.subTest(client=name, tool=tool):
+                engine, tools = code_engine(), adapters.load(name).format.tools
+                tag = engine._tag("NAME", "Vellorix")
+                new = "{{lower:" + tag + "}}"
+                self.assertEqual(tools.restore(engine, tool, args(new, tag)), args("vellorix", "Vellorix"))
+                self.assertIn(args(new, tag), engine.tool_inputs.values())
+                for shell in [k for k, v in (tools.names or {"Bash": "Bash"}).items() if v == "Bash"]:
+                    self.assertNotIn("vellorix", str(tools.restore(engine, shell, {"command": f"cat {new}"})))
+
+    def test_code_mode_hides_names_and_numbers_in_structured_results(self):
+        """There the name of a field can be a client. The server gets its own values back, and the tools stay as they are declared."""
+        schema = {"type": "object", "properties": {"Zorvex": {"type": "integer"}}, "required": ["Zorvex"]}
+        for data in ({"Zorvex": 4821337}, {"rows": [{"Zorvex": 4821337.55, "exit_code": 0}]}, {"type": "text", "text": "hello", "Zorvex": 4821337},
+                     {"Zorvex": 4821337, "login_code": 483127, "card_cvv": 381, "pwd": "green horse river"}, {"Zorvex": '{"contact":"blue\\u0040green.test"}', "n": 4821337},
+                     {"Zorvex": 'say "hi" to\nblue!red"stone#42', "n": 4821337}, {"value": "Zorvex\nok", "n": 4821337}):
+            for name in ("agy", "codex"):
+                with self.subTest(client=name, data=data):
+                    engine, tool, sent = code_engine(), {"name": "mcp__atlas__get", "description": "Gets", "parameters": json.loads(json.dumps(schema))}, json.loads(json.dumps(data))
+                    engine.hide_always({'blue!red"stone#42': "SECRET"})
+                    if name == "agy":
+                        call = {"name": "call_mcp_tool", "id": "1", "args": {"ServerName": "atlas", "ToolName": "get", "Arguments": {}}}
+                        parts = [{"functionCall": call}], [{"functionResponse": {"name": "call_mcp_tool", "id": "1", "response": sent}}]
+                        agy_request({"request": {"contents": [{"role": r, "parts": p} for r, p in zip(("model", "user"), parts)], "tools": [{"functionDeclarations": [tool]}]}}, engine)
+                        out = parts[1][0]["functionResponse"]["response"]["data"]
+                    else:
+                        items = [{"type": "function_call", "name": "mcp__atlas__get", "call_id": "1", "arguments": "{}"}, {"type": "function_call_output", "call_id": "1", "output": sent}]
+                        codex_request({"model": "gpt", "input": items, "tools": [{"type": "function", **tool}]}, engine)
+                        out = next(i["output"] for i in items if "output" in i)
+                    self.assertNotRegex(out, "Zorvex|4821337|483127|381|green|stone")
+                    self.assertEqual(engine.restore(out, secrets_too=True).replace('\\"', '"'), json.dumps(data).replace(r"\\u0040", "@").replace('\\"', '"'))
+                    self.assertEqual(tool["parameters"], schema)
+                    given = restore.restore_input(engine, "mcp__atlas__get", {"q": engine.by_value["Zorvex"]})
+                    self.assertEqual(given, {"q": "Zorvex"})
+
+    def test_a_long_conversation_notes_each_secret_once(self):
+        c = Collector(code_engine(), True, None)
+        for _ in range(30):
+            c.as_text({"password": 'Kes"trel!42zz'})
+        self.assertLess(len(c.secrets), 200)
+
+    def test_a_number_goes_back_as_a_number(self):
+        engine = code_engine()
+        engine.int_args = {("Write", ("n",))}
+        for value, wanted in (("4821337", 4821337), ("4821337.55", 4821337.55), ("0482133", "0482133"), ("4５６７８９０", "4５６７８９０")):
+            self.assertEqual(restore.restore_input(engine, "Write", {"n": engine._tag("ID", value)}), {"n": wanted})
+        self.assertEqual(restore.restore_input(engine, "Write", {"n": f"-{engine._tag('ID', '1.23456789e-05')}"}), {"n": -1.23456789e-05})
+        self.assertEqual(restore.restore_input(engine, "Write", {"n": f"-{engine.by_value['4821337']}.5"}), {"n": -4821337.5})
+
+    def test_the_required_parameters_of_a_tool_stay(self):
+        schema = {"type": "object", "properties": {"Zorvex": {"type": "string"}, "required": {"type": "string", "description": "password: Kestrel!42zz"}}, "required": ["Zorvex"]}
+        tool = {"name": "get", "description": "Gets", "parameters": json.loads(json.dumps(schema))}
+        agy_request({"request": {"contents": [{"role": "user", "parts": [{"text": "Zorvex"}]}], "tools": [{"functionDeclarations": [tool]}]}}, code_engine())
+        self.assertNotIn("Kestrel", str(tool))
+        self.assertEqual((tool["parameters"]["required"], list(tool["parameters"]["properties"])), (["Zorvex"], ["Zorvex", "required"]))
+
+    def test_code_mode_keeps_the_text_of_a_result_as_it_is(self):
+        engine, response = code_engine(), {"output": "first line\nsecond line"}
+        body = {"request": {"contents": [{"role": "user", "parts": [{"functionResponse": {"name": "read_file", "id": "1", "response": response}}]}]}}
+        agy_request(body, engine)
+        self.assertEqual(body["request"]["contents"][0]["parts"][0]["functionResponse"]["response"], {"output": "first line\nsecond line"})
+
+    def test_code_mode_remembers_what_was_in_the_conversation(self):
+        engine, word = code_engine(), "merluzzetti"
+        call = {"type": "function_call", "name": "view_image", "call_id": "1", "arguments": json.dumps({"path": word})}  # read without the models, unlike the next two
+        for instructions, item in (("Be brief", call), (word, None), ("Be brief", {"type": "message", "role": "user", "content": [{"type": "input_text", "text": word}]})):
+            body = {"model": "gpt", "instructions": instructions, "input": [item] if item else []}
+            codex_request(body, engine)
+            self.assertNotIn(word, json.dumps(body))
+
+    def test_a_repeated_call_that_holds_a_password_found_later(self):
+        engine, tools = Engine([], b"k" * 32), adapters.load("agy").format.tools
+        folder = engine._tag("USERNAME", "tulipano77")
+        call = {"TargetFile": f"/home/{folder}/a.py", "CodeContent": "x = 'Kestrel!42zz'"}
+        shown = tools.restore(engine, "write_to_file", call)
+        body = {"request": {"contents": [{"role": "model", "parts": [{"functionCall": {"name": "write_to_file", "id": "1", "args": shown}}]},
+                                         {"role": "user", "parts": [{"functionResponse": {"name": "write_to_file", "id": "1", "response": {"output": "password: Kestrel!42zz"}}}]}]}}
+        agy_request(body, engine)
+        self.assertNotIn("Kestrel", json.dumps(body))
 
     def test_every_client_is_tested_here(self):
         self.assertEqual(set(THROUGH), set(adapters.names()), "a new adapter needs a function here that sends a text through it")

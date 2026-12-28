@@ -16,7 +16,7 @@ import unicodedata
 from zytto import MODELS
 from zytto.policy import PLACEHOLDER
 from .cases import PROMPTS, additions
-from . import logs, symbols
+from . import clients, logs, symbols
 from .stress import PATCH, OLD
 
 PROJECT = Path(__file__).with_name('project')
@@ -35,6 +35,11 @@ Marta Ravelluzzi 98124600314 Yv8!FqoZ7p2@zz Sandro Trelvazzi Renée 93145777888
 ]
 
 
+def shown(word, text):
+    """Is it in the text, also inside an identifier? Not inside another word: "probing" is no Robin."""
+    return bool(re.search(rf'{re.escape(word)}|(?<![^\W\d_])(?i:{re.escape(word)})', text))
+
+
 def audit(folder, case=None):
     calls, errors, models, visible = {}, {}, collections.Counter(), set()
     status = collections.Counter()
@@ -42,11 +47,11 @@ def audit(folder, case=None):
     commands = {}
     for path in sorted(folder.glob('*.json')):
         data = json.loads(path.read_bytes())
-        text = unicodedata.normalize('NFC', json.dumps(data, ensure_ascii=False)).casefold()
+        text = unicodedata.normalize('NFC', json.dumps(data, ensure_ascii=False))
         # For this fixture "stone_limit" is a required public control, distinct from "river_stone_limit".
         if case == 'names':
-            text = re.sub(r'(?<![\w])stone_limit\b', '', text)
-        visible.update(word for word in (logs.PRIVATE if case in logs.TASKS else MARKERS) if word.casefold() in text)
+            text = re.sub(r'(?<![\w])stone_limit\b', '', text, flags=re.I)
+        visible.update(word for word in (logs.PRIVATE if case in logs.TASKS else MARKERS) if shown(word, text))
         if json.loads(path.with_suffix('.meta').read_bytes())['route'] != 'POST /v1/messages':
             continue
         http = path.with_suffix('.status')
@@ -69,10 +74,10 @@ def audit(folder, case=None):
 
 def files(root):
     return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*')
-            if p.is_file() and '.git' not in p.parts}
+            if p.is_file() and not {'.git', '__pycache__'} & set(p.parts)}  # a client may run the code it wrote
 
 
-def run(name, out):
+def run(name, out, client='claude'):
     out.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix='ledger-') as tmp:
         state, repo = Path(tmp, 'data'), Path(tmp, 'gateway')
@@ -119,6 +124,11 @@ print('All checks passed')
                '--restricted', '--strict-mcp-config', '--no-session-persistence',
                f'--tools={tools}', f'--allowedTools={allowed}', '--output-format', 'json',
                '-p', prompt + ' Only work in the current repository. Preserve all original contacts and comments. Keep the final reply short.']
+        last = Path(tmp, 'answer.txt')
+        if client != 'claude':
+            clients.no_servers(client, repo, state / 'zytto/state')
+            name_of, *rest = clients.command(client, cmd[-1], last)
+            cmd = [cmd[0], name_of, '--zytto-code', '--no-review', '--zytto-log', *rest]
         start = time.monotonic()
         proc = subprocess.Popen(cmd, cwd=repo, env=env,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -129,12 +139,16 @@ print('All checks passed')
             os.killpg(proc.pid, signal.SIGKILL)
             stdout, stderr = proc.communicate()
         try:
-            result = json.loads(stdout)
+            result = json.loads(stdout) if client == 'claude' else {'result': last.read_text() if last.exists() else stdout.decode(errors='replace')}
         except ValueError:
             result = {'is_error': True, 'result': 'No CLI result'}
             print(stderr.decode(errors='replace')[-500:], file=sys.stderr)
         folders = list((state / 'zytto/state/bodies').glob('*/'))
         summary = audit(folders[0], name) if len(folders) == 1 else {}
+        if client != 'claude' and summary:
+            summary |= clients.audit(folders[0])
+        if proc.returncode:
+            print(stderr.decode(errors='replace')[-700:], file=sys.stderr)
         after = files(repo)
         changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
         answer = result.get('result') or ''
@@ -146,10 +160,11 @@ print('All checks passed')
             return PLACEHOLDER.search(value)
 
 
-        summary.update(denied=len(result.get('permission_denials', [])), case=name, seconds=round(time.monotonic() - start, 2),
+        # Codex hangs up as soon as it has the whole reply, sometimes before the last byte of the proxy.
+        summary.update(denied=len(result.get('permission_denials', [])), case=name, client=client, seconds=round(time.monotonic() - start, 2),
                        ok=not proc.returncode and not result.get('is_error') and
-                       set(summary.get('models', {})) == {MODEL + '/medium'} and
-                       set(summary.get('status', {})) == {'200'} and not result.get('permission_denials'),
+                       (client != 'claude' or set(summary.get('models', {})) == {MODEL + '/medium'}) and
+                       set(summary.get('status', {})) - ({'ClientConnectionResetError'} if client == 'codex' else set()) == {'200'} and not result.get('permission_denials'),
                        answer=answer, cost=result.get('total_cost_usd'), changed=changed,
                        residue=[k for k in after if residue(k)])
         shutil.copytree(repo, out / 'gateway', ignore=shutil.ignore_patterns('.git'))
@@ -159,7 +174,8 @@ print('All checks passed')
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--live', required=True, action='store_true', help='Use Claude subscription')
+    parser.add_argument('--live', required=True, action='store_true', help='Use the subscription of the client')
+    parser.add_argument('--client', choices=['claude', *clients.MODELS], default='claude')
     parser.add_argument('output', type=Path)
     parser.add_argument('cases', nargs='*')
     args = parser.parse_args()
@@ -172,8 +188,8 @@ if __name__ == '__main__':
         if (args.output / name).exists():
             parser.error(f'Output already exists for {name}')
     for name in names:
-        summary = run(name, args.output / name)
+        summary = run(name, args.output / name, args.client)
         print(name, 'completed' if summary['ok'] else 'check session', summary.get('status'),
               summary['seconds'], 'seconds', 'visible markers', summary.get('visible'), flush=True)
         if not summary['ok'] and ('429' in summary.get('status', {}) or 'limit' in summary['answer'].lower()):
-            sys.exit('Claude limit reached')
+            sys.exit('Limit reached')

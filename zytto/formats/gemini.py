@@ -21,6 +21,7 @@ PROTOCOL = Protocol(
     ids={(holder, key) for holder in CALLS + RESULTS for key in ("id", "name")},
     sealed_keys={"thoughtSignature", "thought_signature"})
 _REMOTE_FILES = {"fileData", "file_data", "fileUri", "file_uri", "cachedContent", "cached_content"}
+_TEXTS = {"output", "error"}  # where Google wants the text of a result
 _WORD = re.compile(r"[a-zA-Z0-9_.:-]+")
 
 # Made by the CLI for each session. By chance one in ten session numbers is also a valid card number, so they
@@ -79,6 +80,7 @@ class _Collector(Collector):
     def __init__(self, engine, protocol, body: dict):
         super().__init__(engine, False, protocol)
         self.body = body
+        self.conversation = body.get("request", body)["contents"]
         self.counts = {"pdf": 0, "images": 0, "unreadable": 0}
         self.attached: list[dict] = []  # results that carry files of their own
 
@@ -115,6 +117,25 @@ class _Collector(Collector):
             node["text"] = text
         return True
 
+    def data_as_text(self, contents) -> None:
+        """What a tool returned beside its text, if it must become text too."""
+        for part in _parts(contents):
+            result = _either(part, RESULTS)
+            data = result.get("response") if isinstance(result, dict) else None
+            if not isinstance(data, (dict, list)):
+                continue
+            texts = {k: v for k, v in data.items() if k in _TEXTS and isinstance(v, str)} if isinstance(data, dict) else {}
+            rest = {k: v for k, v in data.items() if k not in texts} if isinstance(data, dict) else data
+            if rest and (text := self.as_text(rest)) is not None:
+                result["response"] = {**texts, "data": text}
+
+    def files(self, node) -> None:
+        if isinstance(node, dict):
+            self.attachment(node, True)
+        for value in list(node.values() if isinstance(node, dict) else node):
+            if isinstance(value, (dict, list)):
+                self.files(value)
+
     def walk(self, node, document=False, dynamic=False, call=False) -> None:
         """document: a tool or a file brought it in. dynamic: data of a tool call, with keys of its own. call: the call itself, with id and name."""
         if not isinstance(node, (dict, list)):
@@ -126,6 +147,8 @@ class _Collector(Collector):
                 raise Blocked("remote or cached attachment cannot be checked")
             document = self.attachment(node, dynamic) or document
         for key, value in list(node.items() if isinstance(node, dict) else enumerate(node)):
+            if key == "required" and isinstance(value, list) and not dynamic:
+                continue  # the names of the parameters, as the tool declares them beside it
             inside = document or key in RESULTS
             if isinstance(value, (list, dict)):
                 if key in RESULTS and isinstance(value, dict) and value.get("parts"):
@@ -138,7 +161,10 @@ class _Collector(Collector):
                         self.replayed.append((node, key, value))
                         node[key] = original
                         continue
+                first = len(self.slots)
                 self.walk(value, inside, dynamic or key in ("args", "response"), not dynamic and key in CALLS + RESULTS)
+                if value is self.conversation:
+                    self.heard(first)
             elif isinstance(value, str):
                 if not self.is_code(node, key, value, inside, dynamic, call):
                     self.text(node, key, key in ("text", "content", "output") or inside or dynamic)
@@ -286,6 +312,7 @@ class Gemini(Format):
             note_numbers(engine, tool)
 
         # First what a detector could miss: escaped text, titles of windows.
+        c.data_as_text(request["contents"])
         results = _results(request["contents"], self.tools)
         received = Received(engine, results)
         for server, result in results:

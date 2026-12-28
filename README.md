@@ -49,7 +49,7 @@ zytto claude
 
 That's it. Private data is hidden by itself. If Zytto is not sure about something, a window asks you.
 
-**New, for source code:** [`zytto claude --zytto-code`](#experimental---zytto-code) finds client names inside your code, almost without a wait. Alpha.
+**New, for source code:** [`--zytto-code`](#experimental---zytto-code) finds client names inside your code, almost without a wait. Alpha.
 
 **Help us test it:** start with `zytto claude --zytto-log`, work as usual, then run `zytto check`. It shows what got through and writes a report with invented values that you can [post here](https://github.com/webinadvance/zytto/issues/1). See also the [roadmap](https://github.com/webinadvance/zytto/issues/17).
 
@@ -83,7 +83,7 @@ Add them after `zytto claude`, `zytto agy` or `zytto codex`. The options of the 
 | `--zytto-scan=FOLDER` | Checks a folder first, then starts |
 | `--zytto-log` | Keeps a copy of what is sent, for `zytto watch` |
 | `--zytto-images` | Sends images and PDFs as they are, **unchecked**. Claude only |
-| `--zytto-code` | **Alpha, experimental.** For source code: hides every word that is in no dictionary, without AI. Claude only. [More](#experimental---zytto-code) |
+| `--zytto-code` | **Alpha, experimental.** For source code: hides every word that is in no dictionary, without AI. [More](#experimental---zytto-code) |
 | `--zytto-type` | Lets the AI type real values into windows, but no passwords. Hyprland on Linux only |
 
 ## Good to know
@@ -100,7 +100,7 @@ Add them after `zytto claude`, `zytto agy` or `zytto codex`. The options of the 
 ## Experimental: `--zytto-code`
 
 ```sh
-zytto claude --zytto-code
+zytto claude --zytto-code   # or agy, or codex
 ```
 
 Code is full of client names: in classes, paths and branches. AI models often take them for ordinary code and let them through.
@@ -113,10 +113,10 @@ This mode works the other way round: **it keeps what is known to be harmless and
 | `DB_PASSWORD=Tulip!77river` | `DB_PASSWORD=SECRET_dbcab6af` |
 | `if (order.status === "paid") return total * 0.9;` | the same |
 
-It knows English, Italian and more than 30 programming languages, and keeps numbers of up to 6 digits. Claude can read, edit and create files with the hidden names, also in a new spelling such as `ferretto_app.py`. `zytto config` shows every rule and word list, and you can untick each one.
+It knows English, Italian and more than 30 programming languages, and keeps numbers of up to 6 digits. The AI can read, edit and create files with the hidden names, also in a new spelling such as `ferretto_app.py`. `zytto config` shows every rule and word list, and you can untick each one.
 
 > [!CAUTION]
-> **Alpha, Claude Code only.** It can change or disappear.
+> **Alpha.** It can change or disappear.
 > - A name made of normal words, such as Bluebird, stays readable. [Add yours to a text file](https://github.com/webinadvance/zytto/blob/main/zytto/code/patterns/README.md) and it is hidden everywhere.
 > - For mails, documents and customer data use the normal mode, which finds more.
 
@@ -131,7 +131,15 @@ It knows English, Italian and more than 30 programming languages, and keeps numb
 | Time for a new file of 10,000 characters | 0.05 s | 3.93 s |
 <!-- /code results -->
 
-**Can Claude still work?** We gave it 43 invented tasks in 10 languages, from bug fixes and renames to reading logs: 42 results were exactly right, and no placeholder was left in a file. In the 3 log tasks no private value left the computer. [Repeat it](https://github.com/webinadvance/zytto/blob/main/bench/code_lab/README.md)
+**Can the AI still work?** We gave it invented tasks in 10 languages, from bug fixes and renames to reading logs, and compared every file with the right result:
+
+| | Exactly right |
+|---|---|
+| Claude Code | 42 of 43 |
+| Codex CLI | 16 of 16 |
+| Antigravity CLI | 15 of 16, one ran out of time |
+
+No placeholder was left in a file, and in the log tasks no private value left the computer. [Repeat it](https://github.com/webinadvance/zytto/blob/main/bench/code_lab/README.md)
 
 ## Test results
 

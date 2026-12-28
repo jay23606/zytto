@@ -241,10 +241,11 @@ class Engine:
         self._request = threading.local()    # each request is masked in a thread of its own
         self.ask = None                      # ask(engine, new prompts and tool results) -> values to hide, before anything is sent
         self.approve = None                  # approve(call) -> may computer use type real values there?
-        self.int_args: set[tuple[str, tuple]] = set()  # (tool, path of the parameter) declared as a whole number
+        self.int_args: set[tuple[str, tuple]] = set()  # (tool, path of the parameter) declared as a number
         self.typed: dict[str, str] = {}      # values it may have typed -> label: near misses on screen are hidden too
         self.near: dict[str, tuple] = {}     # tool result -> (values looked for, the same text without near misses)
         self.document_scans: set[str] = set()
+        self.heard: set[str] = set()         # texts that were ever a part of the conversation, for --zytto-code
         self.asked: set[str] = set()         # texts that question was about
         self.handles: set[str] = set()       # names from email addresses, hidden after / or @, or before /
         self._strong_rx: list[re.Pattern] | None = None
@@ -313,7 +314,8 @@ class Engine:
         for word, label in list(values.items()):
             for form in ("NFKC", "NFD"):
                 values.setdefault(" ".join(unicodedata.normalize(form, word).split()), label)
-            for other in (word.replace("ß", "ss"), re.sub(r"(?i)(?<=stra)ss(?=e)|(?<=\w)ss\b", "ß", word)):  # Weiss and Weiß count as the same value
+            # Weiss and Weiß count as the same value, and a quote is written as \" in JSON
+            for other in (word.replace("ß", "ss"), re.sub(r"(?i)(?<=stra)ss(?=e)|(?<=\w)ss\b", "ß", word), json.dumps(word, ensure_ascii=False)[1:-1]):
                 values.setdefault(other, label)
         with self.lock:
             added = []
@@ -529,8 +531,14 @@ class Engine:
         """items: (text, use_models). Every new text is scanned before any is rewritten,
         so a value found in one of them is hidden in all. secrets_: values known to be secret. documents: texts the user may be asked about.
         said: texts of the conversation, not the instructions of the client. With --zytto-code only the words of its dictionaries stay readable there."""
-        said = said if self.code else frozenset()
         with self.scan_lock:
+            if self.code:
+                with self.lock:
+                    for text in said - self.heard:  # seen before only as an instruction of the client, where more stays readable
+                        self.scans.pop(text, None)
+                        self.sent.pop(text, None)
+                    self.heard |= said
+            said = self.heard  # once in the conversation, a text is judged like that for good: what is remembered about it stays right
             fresh: dict[str, tuple[bool, list[Span]]] = {}
             secrets_ = list(secrets_)
             want: dict[str, bool] = {}
@@ -618,6 +626,8 @@ class Engine:
                     self.document_scans.discard(old)
                     self.asked.discard(old)
                     self.sent.pop(old, None)
+                if len(self.heard) > 4096:
+                    self.heard &= self.scans.keys()
                 for cache in (self.replies, self.tool_inputs):
                     if len(cache) > 2048:
                         for key in list(cache)[:-2048]:

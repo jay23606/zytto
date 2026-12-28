@@ -163,9 +163,10 @@ def verify(folder):
         'newline': ['Glob', 'Edit'], 'directory': ['Write'], 'diff': ['Edit', 'Bash'],
         'literals': ['Edit', 'Write'], 'symbols': ['Read', 'Edit'],
     }
-    for tool in required.get(name, []):
+    own = meta.get('client', 'claude') == 'claude'  # the others have other tools: only their result counts
+    for tool in required.get(name, []) if own else []:
         assert tools.get(tool), f'missing {tool}'
-    if name in GROUPS:
+    if name in GROUPS and own:
         assert tools.get('Edit', 0) == len(paths), 'expected one Edit per file'
     if name in ('debug', 'diff', 'rank'):
         assert tools.get('Bash', 0) >= 2, 'missing Bash calls'

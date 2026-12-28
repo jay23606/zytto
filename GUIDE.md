@@ -122,7 +122,7 @@ Does the AI need to see the picture, such as a design or a chart? `zytto claude 
 
 ### Source code without AI (alpha)
 
-`zytto claude --zytto-code` is an experiment for work on source code, for Claude Code only. It can change or disappear. It works the other way round, without AI: in the conversation only the words of its dictionaries and numbers of up to 6 digits stay readable.
+`--zytto-code` is an experiment for work on source code, with Claude Code, Antigravity CLI and Codex CLI. It can change or disappear. It works the other way round, without AI: in the conversation only the words of its dictionaries and numbers of up to 6 digits stay readable.
 
 - **What it is good at:** a name that no dictionary has, such as a client in `class FerrettoInvoice` or `/srv/ferretto`. The models of the normal mode often take such a name for code.
 - **Company names.** From a declaration like `"company": "Blue River"`, Zytto can also recognize `BlueRiver`, `blue_river` and `blue-river` in the session. A declaration needs a quoted name of two or more words with capitals. One ordinary word is hidden only in that place, because `"company": "String"` would otherwise hide every `string`. The rule is in `2-companies.toml`.
@@ -134,14 +134,14 @@ Does the AI need to see the picture, such as a design or a chart? `zytto claude 
   words = ["Bluebird", "Green Energy"]
   ```
 
-- **New identifier spellings.** When generating a path or code, Claude can ask a local file tool for `{{lower:NAME_1a2b3c4d}}`. Zytto converts the name before the tool runs. The other available conversions are `upper`, `snake`, `camel`, `pascal` and `kebab`. This works on individual name placeholders in file tools only. It does not evaluate expressions, run a shell command or change how external tools receive values.
-- **Hidden numbers cannot be compared.** Claude sees numbers of up to 6 digits. It cannot tell which of two longer ones is larger.
+- **New identifier spellings.** When generating a path or code, the AI can ask a local file tool for `{{lower:NAME_1a2b3c4d}}`. Zytto converts the name before the tool runs. The other available conversions are `upper`, `snake`, `camel`, `pascal` and `kebab`. This works on individual name placeholders in file tools only. It does not evaluate expressions, run a shell command or change how external tools receive values.
+- **Hidden numbers cannot be compared.** The AI sees numbers of up to 6 digits. It cannot tell which of two longer ones is larger.
 - **For mails, documents and customer data use the normal mode.** It finds more of them, as the table in the [README](README.md#experimental---zytto-code) shows.
 - Passwords, keys and user names are found by the same rules as in the normal mode.
 - `zytto config` lists every file with rules or words. All are on until you untick them. Without `0-numbers.toml` numbers are hidden from 3 digits, but then the AI cannot compare or sort them. Dates of the last ten years stay readable unless you tick them.
 - The files are plain text: [rules](zytto/code/patterns/README.md), [languages](zytto/code/languages/README.md) (English and Italian), [programming languages](zytto/code/programming/README.md) and [whitelists](zytto/code/whitelist/README.md).
 - It also hides harmless things, such as the names of a project that it does not know.
-- The instructions of Claude Code itself, such as its system prompt, are checked by the fixed rules only.
+- The instructions of the CLI itself, such as its system prompt, are checked by the fixed rules only.
 
 `uv run --group bench python -m bench.code --normal` measures it next to the normal mode. For names in source code it puts invented ones into real files of public packages.
 

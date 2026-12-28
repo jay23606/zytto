@@ -32,6 +32,11 @@ To select cases, give the same list to both commands. Use a fresh output directo
 .venv/bin/python -m bench.code_lab.verify results/code-lab/targeted paths large migration contract
 ```
 
+## Other clients
+
+`--client codex` or `--client agy` runs the same cases there, with the subscription of that client. They edit only the temporary project and get no MCP servers. `clients.py` holds how each one starts.
+The cases debug, rank and diff need a list of allowed commands, which only Claude Code has.
+
 ## What is measured
 
 - The CLI is the sibling of the invoking Python executable. It runs `zytto claude --zytto-code --no-review --zytto-log --model claude-opus-5-6 --effort medium` in print mode with restricted settings, strict MCP configuration and no session persistence. Each session has a fresh Zytto data directory using the bundled dictionaries and a link to the installed setup assets.

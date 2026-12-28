@@ -17,7 +17,7 @@ def without(text: str, spans, mark: str = "\0") -> str:
 
 def bare(text: str, tags) -> str:
     """The text without the placeholders of this session."""
-    view = list(_ESCAPE.sub(lambda m: "\n\n" if m[1] else m[0], text))
+    view = list(_ESCAPE.sub(lambda m: "\n\n" if m[1] else m[0], text).replace("\0", "\n"))  # /proc/1/environ has \0 between its lines
     for m in PLACEHOLDER.finditer(text):
         if m[0] in tags:
             view[m.start():m.end()] = "\0" * len(m[0])

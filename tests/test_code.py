@@ -176,6 +176,18 @@ class Files(unittest.TestCase):
                 self.assertEqual(sent(f"address {value} (local)"), "address ID (local)")
                 self.assertEqual(sent(f"MAC={value} port"), "MAC=ID port")
 
+    def test_the_text_beside_a_placeholder_stays(self):
+        e = engine()
+        name, secret = e._tag("NAME", "Merluzzetti"), e._tag("SECRET", "Kestrel!42zz")
+        got = lambda text: anonymize_request({"messages": [{"role": "user", "content": text}]}, e)["messages"][0]["content"]
+        for text in (f'{{"note": "to {name}"}}', f'{{"password": "{secret}"}}', f"password={secret};", f"password={secret};echo done", "ls /;echo done"):
+            with self.subTest(text):
+                self.assertEqual(got(text), text)
+        self.assertNotIn("Tulip", got(f"password={name}Tulip!77river"))
+
+    def test_lines_that_end_with_a_nul(self):
+        self.assertEqual(sent("USER=root\0DB_PASSWORD=summer2031!\0HOME=/root\0"), "USER=root\0DB_PASSWORD=SECRET\0HOME=/root\0")
+
     def test_ipv6(self):
         for value in ("fe80:0:0:0:1a2b:3cff:fe4d:5e6f", "fe80::1a2b:3c4d:5e6f:7a8b", "fd12:3456:789a::1c:2d3e", "2001:db8::53", "2001:DB8::", "fd12::53", "::1a2b:3c4d"):
             with self.subTest(value):
@@ -422,11 +434,19 @@ class BothModes(unittest.TestCase):
             with self.subTest(text):
                 self.assertIn("SECRET", sent(text))
 
-    def test_other_clients_are_refused(self):
+    def test_every_client_can_use_it_but_not_every_option(self):
         from zytto import adapters, cli
-        for name, options in (("agy", {"--zytto-code"}), ("codex", {"--zytto-code"}), ("claude", {"--zytto-code", "--zytto-strict"}), ("claude", {"--zytto-code", "--zytto-images"})):
-            with self.subTest(name), self.assertRaises(SystemExit):
-                cli.check_options(options, adapters.load(name))
+        for name in adapters.names():
+            cli.check_options({"--zytto-code", "--no-review"}, adapters.load(name))
+            for option in ("--zytto-strict", "--zytto-images"):
+                with self.subTest(name=name, option=option), self.assertRaises(SystemExit):
+                    cli.check_options({"--zytto-code", option}, adapters.load(name))
+
+    def test_an_instruction_that_comes_back_in_the_conversation(self):
+        e = engine()
+        for said in ("hello", self.TEXT):
+            out = anonymize_request({"system": self.TEXT, "messages": [{"role": "user", "content": said}]}, e)
+        self.assertNotIn("ferretto", out["messages"][0]["content"])
 
     def test_what_the_user_types_reaches_a_search(self):
         e = engine()
