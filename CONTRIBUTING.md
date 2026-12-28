@@ -32,6 +32,10 @@ Every change counts from the next session. Run it again only if the dependencies
 
 [Develop and verify](GUIDE.md#develop-and-verify) in the guide explains how the code is organized and lists the benchmarks.
 
+## Keep it SOLID
+
+Every file and function has **one job**. Something new is a new file or a new entry in a text file, not another special case in code that already works. The sections below say where each thing goes, and a pull request that puts it elsewhere is asked to move it.
+
 ## Add a client
 
 `zytto/adapters/NAME.py` makes `zytto NAME` work. Nothing else in the program has to change.
@@ -53,8 +57,11 @@ Adapters and formats can't send anything themselves. The proxy refuses addresses
 
 ## Add a rule, a word or a language
 
-What the fixed rules know, such as what a password is called in seven languages, is in text files: [zytto/patterns](zytto/patterns/README.md). Nothing specific goes into the code, and a test checks that.
-A rule that covers many cases is better than one for a single example. The two models find most names, companies and addresses without any rule.
+What the fixed rules know, such as what a password is called in seven languages, is in text files: [zytto/patterns](zytto/patterns/README.md). A rule goes into the file of its kind, such as `3-identity.toml` for documents.
+
+- **Nothing specific goes into the code.** An exception for one kind of data, such as a Java number that looks like a Spanish DNI, belongs in its pattern, not in an `if` in `rules.py`.
+- **The code gets only what no pattern can say**, such as a check digit: a small function in `checksums.py`, and its name in `CHECKS`.
+- **General, not special.** A rule covers a whole kind of data, not a single example or one failing test. The two models find most names, companies and addresses without any rule.
 
 The word lists of the experiment `--zytto-code` are in [zytto/code](zytto/code/README.md).
 

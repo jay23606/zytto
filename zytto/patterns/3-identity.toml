@@ -45,10 +45,11 @@ check = "no_alphabet"
 label = "ID"
 pattern = '(?<![\w-])(?:QQ|(?!BG|GB|KN|NK|NT|TN|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z])( ?)\d\d\1\d\d\1\d\d\1[A-D](?![\w-])'
 
-[[rule]]  # Spanish DNI (12345678Z) and NIE (X1234567L), in capitals: in lowercase a piece of a hash would fit too often
-label = "ID"
-pattern = '(?<![\w-])(?<!\d\.)(?:\d{8}|[XYZ]\d{7})[A-Z](?![\w-])'
+[[rule]]  # Spanish DNI (12345678Z) and NIE (X1234567L), in capitals: in lowercase a piece of a hash would fit too often. Not a number in code: n = 12345683L;
+label = "PASSPORT"
+pattern = '(?<![\w-])(?<!\d\.)(?:(?<!=)(?<!=[ \t])|(?!\d{8}L[;,)]))(?:\d{8}|[XYZ]\d{7})[A-Z](?![\w-])'
 check = "dni"
+fallback = true
 
 [[rule]]  # sheet, parcel and unit of a property. Hidden as one phrase: each number alone would be hidden all over the session
 label = "CADASTRE"

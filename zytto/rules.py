@@ -82,13 +82,6 @@ def _assigned_secret(m: re.Match) -> bool:
     return secret_value(value)
 
 
-def _dni(m: re.Match, value: str) -> str | None:
-    # "long n = 12345683L;" is a Java number, not a DNI. A labelled one is still found by its name.
-    java = (re.fullmatch(r"\d{8}L", value) and m.string[max(0, m.start() - 20):m.start()].rstrip(" \t").endswith("=")
-            and m.string.startswith((";", ",", ")"), m.end()))
-    return value if not java and valid_dni(value) else None
-
-
 def _link_code(s: str) -> bool:
     """A code nobody can guess, not words joined by hyphens or a name such as AuthenticationController2024."""
     kinds = [c.isdigit() and "0" or c.isupper() and "A" or "a" for c in s]
@@ -132,8 +125,8 @@ CHECKS = {
     "secret": _if(secret_value), "short_secret": _if(lambda s: secret_value(s, 4)), "random_code": _if(_link_code), "no_word": _if(_odd),
     "assigned_secret": lambda m, value: value if _assigned_secret(m) else None,
     "env_secret": lambda m, value: value if _env_secret(m) else None,
-    "typed_password": _typed_password, "dni": _dni,
-    "iban": lambda m, value: first_iban(value), "card": lambda m, value: first_card(value), "cf": _if(valid_cf), "luhn": _if(luhn),
+    "typed_password": _typed_password,
+    "iban": lambda m, value: first_iban(value), "card": lambda m, value: first_card(value), "cf": _if(valid_cf), "dni": _if(valid_dni), "luhn": _if(luhn),
     "public_ip": _if(_public_ip),
     "no_alphabet": _if(lambda s: s.replace(" ", "") not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
 }
@@ -166,9 +159,6 @@ def _detect(text: str, structured_only: bool) -> list[Span]:
             return [s for s in _detect(text, False) if s.label in STRUCTURED]
     else:
         out += [Span(a, b, "PASSPORT", "rules") for a, b in mrz.find(text)]
-        # "DNI 12345678Z" is found by its name and by its letter: keep one span.
-        named = {(s.start, s.end) for s in out if s.label == "PASSPORT"}
-        out = [s for s in out if s.label != "ID" or (s.start, s.end) not in named or not text[s.start:s.end][-8:-1].isdigit()]
         out += fields.detect(text)
     for rule in rules:
         if rule.fallback:

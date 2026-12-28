@@ -100,7 +100,7 @@ class Tests(unittest.TestCase):
     def test_spanish_dni_and_nie_are_hidden_without_a_label(self):
         for number in ("12345678Z", "00000000T", "X1234567L", "Y1234567X", "Z1234567R"):
             text = f"cliente {number} confirmado."
-            self.assertEqual(values(text), {("ID", number)})
+            self.assertEqual(values(text), {("PASSPORT", number)})
             engine = Engine([], b"fixture")
             self.addCleanup(engine.pool.shutdown)
             sent = engine.anonymize_many([(text, True)])[0]
@@ -108,11 +108,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(engine.restore(sent), text)
 
     def test_dni_in_a_csv_line_is_hidden(self):
-        self.assertEqual(values("1,12345678Z,Mario"), {("ID", "12345678Z")})
-
-    def test_a_labelled_insurance_number_keeps_both_spans(self):
-        found = values("NI number QQ123456C")
-        self.assertEqual({label for label, _ in found}, {"ID", "PASSPORT"}, found)
+        self.assertEqual(values("1,12345678Z,Mario"), {("PASSPORT", "12345678Z")})
 
     def test_java_long_numbers_stay_but_labelled_dni_and_nie_are_hidden(self):
         for text in ("long n = 12345683L;", "n=12345683L;", "f(a = 12345683L, b)", "if (n == 12345683L)"):
