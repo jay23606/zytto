@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import patch
 
@@ -64,8 +65,8 @@ class RobustnessTests(unittest.TestCase):
         ]:
             with self.subTest(args), patch.object(cli.sys, "argv", ["zytto", *args]), patch.dict(os.environ, env, clear=True), \
                     patch.object(cli.shutil, "which", return_value="/mock"), patch.object(system, "managed_settings", return_value=[]), \
-                    patch.object(system, "WINDOWS", False), patch.object(system, "MACOS", False), \
-                    self.assertRaisesRegex(SystemExit, reason):
+                    patch.object(system, "WINDOWS", False), patch.object(system, "MACOS", False), patch.object(cli, "running", lambda _: nullcontext()), \
+                    patch("sys.stdin", io.StringIO()), self.assertRaisesRegex(SystemExit, reason):
                 cli.main()
 
     def test_help_needs_nothing_else(self):
