@@ -21,10 +21,6 @@ The AI works with placeholders. You see the real values.
 
 <sub>Real output of the Code mode. The values in the log are invented.</sub>
 
-<img src="https://raw.githubusercontent.com/webinadvance/zytto/main/assets/code-mode.gif" width="820" alt="Recording of a terminal. Left: Claude Code reads a log, explains why a payment failed and writes an email to the customer with her real name and address. Right: what the AI gets, with placeholders for every private value.">
-
-<sub>A real session with invented data, sped up. Right: the log of what was sent, shortened.</sub>
-
 </div>
 
 You ask "Why can't John Smith log in?" Your AI tool opens `users.csv`, and his name, phone and password are on a server you don't control. With Zytto it gets `PERSON_7e4ee2b2`, and that is all it needs.
@@ -77,7 +73,7 @@ Then work as usual. Zytto remembers your choice for each folder.
 | Private data in documents | 86.0% | 97.6% | 99.3% |
 | Dates in documents. Code: only if ticked in `zytto config` | 88.5% | 0.7% | 89.9% |
 | Harmless words of code hidden by mistake | 1.8% | 4.1% | 5.6% |
-| Time for a new file of 10,000 characters | 0.06 s | 5.02 s | 4.36 s |
+| Time for a new file of 10,000 characters | 0.04 s | 4.69 s | 4.91 s |
 <!-- /code results -->
 
 Tested on invented data.
