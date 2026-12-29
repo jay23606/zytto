@@ -109,7 +109,7 @@ class MailTests(unittest.TestCase):
             with patch.dict(os.environ, {mail.SESSION: value} if value is not None else {}):
                 if value is None:
                     del os.environ[mail.SESSION]
-                self.assertEqual(mail.answer({"id": 1, "method": "tools/list"})["result"]["tools"], [])
+                self.assertEqual(len(mail.answer({"id": 1, "method": "tools/list"})["result"]["tools"]), 3)  # only the call is refused
                 text, failed = self.call("mail_search")
                 self.assertTrue(failed and "zytto claude" in text)
         self.assertEqual(self.server.seen, [])
@@ -264,12 +264,12 @@ class MailTests(unittest.TestCase):
         with patch.object(mail, "urlopen", side_effect=OSError):
             self.assertIsNone(mail.find_server("me@postaprova.test"))
 
-    def setup_command(self, typed, password="ge heim", picked=(0, 2), left=()):
+    def setup_command(self, typed, password="ge heim", picked=(0, 2), left=(), command=mail.COMMAND):
         ran = []
         with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()), patch("builtins.input", side_effect=typed), patch.object(mail.getpass, "getpass", return_value=password), patch.object(mail.subprocess, "Popen") as opened, \
                 patch.object(sys, "stdin") as keyboard, patch("zytto.scan.FZF", Path(__file__)), patch("zytto.scan.tick", return_value=None if picked is None else ("save", "", list(picked))), \
                 patch.object(mail, "find_server", lambda a: None if "firma" in a else ("imap.postaprova.test", a)), patch("shutil.which", lambda name: name), \
-                patch.object(mail, "_here", lambda a: [Server(mail.NAME, "x", "y")] if a.name in left else []), patch.object(mail, "choose") as self.chosen, \
+                patch.object(mail, "_here", lambda a: [Server(mail.NAME, json.dumps([command[0], command[1:]]))] if a.name in left else []), patch.object(mail, "choose") as self.chosen, \
                 patch.object(mail.subprocess, "run", lambda c, **_: ran.append(c) or Mock(returncode=0)):
             keyboard.isatty.return_value = out.isatty = lambda: True
             code = mail.main([])
@@ -290,6 +290,8 @@ class MailTests(unittest.TestCase):
         self.assertEqual(mail._load()[1], "me@gmail.com")
         self.setup_command(["me@gmail.com"], picked=(0,), left=("agy",))
         self.assertEqual([s.name for s in self.chosen.call_args[0][0]], [mail.NAME])  # on again, if it was off in zytto mcp
+        self.setup_command(["me@gmail.com"], picked=(0,), left=("agy",), command=["another", "server"])
+        self.assertEqual(self.chosen.call_args[0][0], [])  # nobody ticked that one
         self.assertTrue(self.setup_command(["me@firma.test", "y"])[3])  # Google, under a domain of its own
         self.assertEqual(mail._load()[:2], ["imap.postaprova.test", "me@firma.test"])
         self.assertFalse(self.setup_command(["me@firma.test", "n", "mail.firma.test"], "geheim")[3])
@@ -306,7 +308,7 @@ class MailTests(unittest.TestCase):
     def test_codex_hands_on_that_it_is_a_session(self):
         codex = adapters.load("codex")
         with patch("zytto.adapters.codex._recent"), patch("zytto.adapters.codex._catalog", return_value=self.state):
-            for found, there in (([Server(mail.NAME, '["python", ["-m", "zytto.mail"]]', "y", on=True)], True), ([Server(mail.NAME, '["python", ["-m", "zytto.mail"]]', "y")], False), ([], False)):
+            for found, there in (([Server(mail.NAME, '["python", ["-m", "zytto.mail"]]', on=True)], True), ([Server(mail.NAME, '["python", ["-m", "zytto.mail"]]')], False), ([], False)):
                 command, _ = codex.command("codex.exe", [], "http://127.0.0.1:1/s", self.state, found)
                 self.assertEqual(any(mail.SESSION in c for c in command), there)
                 self.assertEqual(any(f"{mail.NAME}.command" in c and "python" in c.lower() for c in command), there)  # else Codex refuses to start where it did not load it

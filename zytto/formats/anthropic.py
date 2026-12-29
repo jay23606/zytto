@@ -53,7 +53,7 @@ class _Collector(Collector):
         self.note_secrets(block["input"])
         original = self.engine.tool_inputs.get(canon(block["input"]))
         if original is not None:
-            self.replayed.append((block, "input", block["input"]))
+            self.replayed.append((block, "input"))
             block["input"] = original
         else:
             self.strings(block["input"], True)

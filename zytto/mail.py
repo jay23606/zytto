@@ -29,7 +29,7 @@ from . import STATE
 from .servers import Server, choose
 
 NAME = "zytto-mail"
-SESSION = "ZYTTO_SESSION"  # set by zytto for the client. Without it nothing would mask the mail, so the server offers nothing
+SESSION = "ZYTTO_SESSION"  # set by zytto for the client. Without it nothing would mask the mail, so the server reads nothing
 FILE = STATE / "mail.json"
 KNOWN = "https://autoconfig.thunderbird.net/v1.1/"  # the mail servers of most providers, by the domain of the address
 APP_PASSWORDS = {"gmail.com": "https://myaccount.google.com/apppasswords", "googlemail.com": "https://myaccount.google.com/apppasswords",
@@ -321,7 +321,7 @@ def answer(message: dict) -> dict | None:
         result = {"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}}, "serverInfo": {"name": NAME, "version": "1"}}
     elif method == "tools/list":
         result = {"tools": [{"name": name, "description": text, "inputSchema": {"type": "object", "properties": takes, "required": needs}, "annotations": {"readOnlyHint": True}}
-                            for name, (_, text, takes, needs) in TOOLS.items()] if os.environ.get(SESSION) else []}
+                            for name, (_, text, takes, needs) in TOOLS.items()]}  # also without Zytto: agy shares one list between its sessions
     elif method == "tools/call":
         result = _call(params.get("name"), params.get("arguments") or {})
     elif method == "ping":
@@ -380,7 +380,8 @@ def register(clients) -> list[str]:
             print(f"{adapter.title} did not take it: {(r.stderr or r.stdout).strip()[-300:]}", file=sys.stderr)
         else:
             done.append(adapter.title)
-    choose([s for a in clients for s in _here(a)], [])  # it may have been off in zytto mcp
+    ours = json.dumps([COMMAND[0], COMMAND[1:]])
+    choose([s for a in clients for s in _here(a) if s.target == ours], [])  # whoever sets up their mail wants it on. Not another server of this name
     return done
 
 

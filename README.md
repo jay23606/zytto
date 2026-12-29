@@ -27,7 +27,7 @@ You ask "Why can't John Smith log in?" Your AI tool opens `users.csv`, and his n
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs), [Antigravity CLI](https://antigravity.google/docs/cli/overview) or [Codex CLI](https://github.com/openai/codex), signed in, and about 3 GB of disk and memory.
+You need [Claude Code](https://code.claude.com/docs), [Antigravity CLI](https://antigravity.google/docs/cli/overview) or [Codex CLI](https://github.com/openai/codex), signed in, and about 1.3 GB of disk. That is enough for the Code mode. The other two need AI models: 1.9 GB more, downloaded when you first choose one of them, and about 3 GB of memory.
 
 **Linux and macOS** (Apple silicon)
 
@@ -109,7 +109,7 @@ Scripts and calls such as `claude -p` never see the menu. Without a flag they us
 |---|---|
 | `zytto hide` | Words that are always hidden, in every mode, such as a client called Bluebird. `--list` shows and removes them |
 | `zytto mail` | Lets the AI search and read your mail, anonymized. It cannot send or delete |
-| `zytto mcp` | Shows your MCP servers. Untick those you don't want to use |
+| `zytto mcp` | Shows your MCP servers. Tick those you trust, the others are off |
 | `zytto config` | Code: chooses what is hidden, such as dates, and which word lists are used |
 | `zytto update` | Installs the newest version |
 
@@ -123,7 +123,7 @@ Scripts and calls such as `claude -p` never see the menu. Without a flag they us
 | `zytto watch` | Shows what really leaves your computer, for sessions started with `--zytto-log` |
 | `zytto forget` | Removes one saved choice, `--all` removes all |
 | `zytto clear` | Deletes everything Zytto saved: key, choices, mail password, cache and logs |
-| `zytto setup` | Repairs the installation. `--documents` adds PDFs and images |
+| `zytto setup` | Repairs the installation. `--documents` adds PDFs and images, `--models` the AI models |
 
 </details>
 
@@ -131,7 +131,7 @@ Scripts and calls such as `claude -p` never see the menu. Without a flag they us
 
 - **Everything is checked on your computer.** The AI gets stand-ins such as `PERSON_7e4ee2b2`, and you see the real values.
 - **Images and PDFs** are read on your computer, and only their anonymized text is sent. If you left this out at the installation: `zytto setup --documents`.
-- **Connected tools (MCP servers)** get the real names and contacts **you type**, so that they can search for them. The AI gets their answers anonymized. Connectors added on claude.ai are off.
+- **Connected tools (MCP servers)** get the real names and contacts **you type**, so that they can search for them. Every session starts with a list where you tick those to use, and it remembers your last choice. The AI gets their answers anonymized. Connectors added on claude.ai are off.
 - **Shell commands** can receive real values, but not the passwords that Zytto recognizes. Read them before you approve.
 - **Still visible**: what a text is about, also in the memory and CLAUDE.md that Claude Code sends every time, and names of repositories. In Documents also recent dates, and towns that stand alone.
 

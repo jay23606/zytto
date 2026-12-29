@@ -60,6 +60,10 @@ class Tools:
         """(MCP server or None, tool) that a call goes to."""
         return server_of(name), name
 
+    def addressed(self, name: str, args: dict) -> tuple[str, ...]:
+        """The arguments that only say which server and tool a call goes to."""
+        return ()
+
     def callable(self, name: str) -> str:
         """The name that the client gets for a tool. Another one if the tool must not run."""
         return name

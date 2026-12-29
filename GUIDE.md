@@ -27,7 +27,7 @@ uv tool install zytto --python 3.12 --torch-backend cpu
 pip install zytto --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
-`zytto setup` asks whether to add PDFs and images, which installs Poppler and Tesseract with the package manager of your system. `--documents` and `--no-documents` answer in advance. It then downloads about 1.9 GB of models, OCR data and a pinned copy of fzf, and verifies their checksums. It can be repeated. Only the Linux package manager needs sudo. Detection runs on CPU, so `--torch-backend cpu` leaves out several GB of NVIDIA libraries on Linux. If `zytto` is not found, run `uv tool update-shell` and open a new terminal.
+`zytto setup` asks whether to add PDFs and images, which installs Poppler and Tesseract with the package manager of your system. `--documents` and `--no-documents` answer in advance. It then downloads OCR data and a pinned copy of fzf, about 40 MB, and verifies their checksums. The AI models, about 1.9 GB, come when you first start Documents or Max, or with `--models`. Scripts cannot answer that question, so run `zytto setup --models` before you use them with Documents. It can be repeated. Only the Linux package manager needs sudo. Detection runs on CPU, so `--torch-backend cpu` leaves out several GB of NVIDIA libraries on Linux. If `zytto` is not found, run `uv tool update-shell` and open a new terminal.
 
 | Task | Command |
 |---|---|
@@ -43,7 +43,7 @@ Close running sessions before you update.
 
 Zytto never updates itself. When you start a session it asks PyPI for the newest version number, and tells you in one line if there is a newer one and how to install it. It never waits for the answer. The request holds nothing about you or your files, but like every download it shows PyPI your IP address. `ZYTTO_NO_UPDATE_CHECK=1` in the environment turns it off. On Windows a running program cannot be replaced, so `zytto update` shows the commands to run. Do not use `uv tool upgrade`: it can download several GB of NVIDIA libraries.
 
-Up to 0.3.0b19 `zytto mcp` was called `zytto config`, which is now something else: it chooses what `--zytto-code` hides, an experiment. In those versions a server got the names you type only if you allowed it. Now every server that is on gets them. What was off stays off.
+Up to 0.3.0b19 `zytto mcp` was called `zytto config`, which is now something else: it chooses what `--zytto-code` hides, an experiment. In those versions a server got the names you type only if you allowed it. Now every server that you ticked gets them. What was off stays off.
 
 Up to 0.3.0b15 Gmail needed the option `--zytto-gmail` and a program that was never published. The option is ignored now: set up your mail once with [`zytto mail`](#mail).
 
@@ -158,7 +158,7 @@ The interface, login, commands and most options stay the same. Features that wou
 - Claude: claude.ai connectors, Claude in Chrome, cloud and remote sessions, cloud reviews, remote agents (they run locally instead), background sessions, tools that upload files or start remote work, and `--settings`.
 - agy: the shared server, the web hub, remote sessions and agents, and Remote Control. Direct web access, telemetry and updates are blocked through the standard proxy variables, which a program can ignore. Run `agy login` and `agy update` without `zytto`.
 - agy works with a Google account or a [Gemini API key](https://antigravity.google/docs/cli/install). Google Cloud credentials (ADC) and custom gateways are refused.
-- Codex (experimental): apps, plugins, web search, image generation, Codex Cloud, remote sessions, the shared background server, telemetry, feedback, `--oss` and `--profile`. `notify` and hooks are off too, because these programs would get the real text and the key of the local proxy. MCP servers on your computer work. Settings that choose the provider, and `shell_environment_policy`, cannot be changed with `-c`. Run `codex login`, `codex mcp` and `codex update` without `zytto`.
+- Codex (experimental): apps, plugins, web search, image generation, Codex Cloud, remote sessions, the shared background server, telemetry, feedback, `--oss` and `--profile`. `notify` and hooks are off too, because these programs would get the real text and the key of the local proxy. MCP servers on your computer work. Settings that choose the provider, `mcp_servers` on the command line, and `shell_environment_policy`, cannot be changed with `-c`. Run `codex login`, `codex mcp` and `codex update` without `zytto`.
 - Codex 0.160 or newer works with a ChatGPT account or an OpenAI API key. Custom gateways are refused. Its newest models normally write one program for all their tools. Zytto asks for ordinary tools instead, because in such a program it could not tell which value goes where. If a model sends one anyway, it gets no real values.
 - All: starting another cloud assistant from inside the session. Claude blocks the common ones. agy and Codex are only told not to.
 
@@ -308,7 +308,7 @@ To repeat everything (about 10 minutes, 160 MB to download the first time):
 
 ```sh
 uv sync --locked --python 3.12 --group bench
-uv run zytto setup
+uv run zytto setup --models
 uv run --group bench python -m bench.report --print
 ```
 
@@ -321,7 +321,7 @@ Without `--print` it writes the results into the README, this guide and `bench/p
 - **App password.** Gmail, iCloud and Yahoo want one instead of your normal password, and it needs two-step verification. Zytto opens the page. Some work accounts and Google's Advanced Protection do not allow it. Outlook.com, Hotmail and Microsoft 365 do not work: Microsoft takes no passwords from mail programs.
 - **Only for reading.** The AI can search mail and read it as text, with PDFs, scans, pictures and text files that are attached. Their text is taken out on your computer, and the file itself is not sent. It cannot send, delete or mark anything. That limit is in Zytto: the app password itself could do more, so remove it at your provider if you stop using it.
 - **Links are cut** to their site, such as `https://example.com/...`. A link in a mail can sign somebody in or set a new password. Open it in your mail program.
-- **Only in sessions of Zytto.** If you start `claude`, `agy` or `codex` alone, the server is there but offers nothing, because nothing would mask your mail. This keeps you from mistakes. It does not stop a program that wants to get around it.
+- **Only in sessions of Zytto.** If you start `claude`, `agy` or `codex` alone, the server shows its tools but refuses to read, because nothing would mask your mail. This keeps you from mistakes. It does not stop a program that wants to get around it.
 - **What is searched.** All mail if the provider has such a folder, as Gmail does. Otherwise only the inbox.
 - **Where the password is.** In Zytto's folder on your computer, encrypted, with its key beside it. Whoever can use your account on this computer can read it. `zytto clear` deletes it.
 - **What goes out.** To find the mail server, the part of your address after the @ is sent to Thunderbird's public list. Everything else goes only to your mail server.
@@ -329,14 +329,14 @@ Without `--print` it writes the results into the README, this guide and `bench/p
 
 ## MCP servers
 
-`zytto mcp` lists the MCP servers of Claude Code, agy and Codex for this folder. All are ticked at first, and so is every new one: they work, and what they answer is anonymized. Untick those that should be off in sessions of Zytto and press Enter.
+`zytto mcp` lists the MCP servers of Claude Code, agy and Codex for this folder. A new one is off until you tick it: every session starts with this list, your last choice is already ticked, and new servers are named above it. Tick the ones you trust and press Enter. Esc changes nothing. Scripts are not asked, so run `zytto mcp` before them. After the update from beta 43 or older all are off until you tick them.
 
 - **What a server answers is always masked** before the AI gets it. There is no setting to turn that off.
 - **A server receives** the real values that it returned itself, and the names, companies, emails, phones and user names that **you type** in a prompt. For everything else it gets stand-ins such as `PERSON_1a2b3c4d`.
 - **"You type" means your own words.** Clients also put project notes, attached files and summaries into your message. Names in there are not passed on, because whoever wrote the file could otherwise have them looked up or sent somewhere. Text that you paste counts as typed. Passwords, keys and bank data never go to a server that did not return them itself.
-- **It really gets these values.** If it is online they leave your computer, as they would without Zytto. Untick it if you don't want that.
+- **It really gets these values.** If it is online they leave your computer, as they would without Zytto. Leave it unticked if you don't want that.
 - **Sending and deleting** is up to your client, which asks before it uses a tool of a server unless you told it not to.
-- Your choice belongs to one server at one address, in all clients. If the address or the command changes, it is on again. If two servers share a name and one is off, neither works, because a call does not say which one is meant. A choice counts from the next session.
+- Your choice belongs to one server at one address, in all clients. If the address or the command changes, it is a new server and off until you tick it. If two servers share a name and one is off, neither works, because a call does not say which one is meant. A choice counts from the next session.
 - agy starts all its servers. A call to one that is off goes nowhere.
 - agy and Codex are cut off from the internet in a session. They still reach the online servers that are on, but never the AI provider itself. If one says that your sign-in has expired, sign in again outside Zytto, such as with `codex mcp login`. In agy, a server that runs on your computer and needs the internet itself still fails. Whole sessions with MCP servers are tested in Claude Code and Codex. For agy only the parts are, so tell us if a server does not work there.
 - **Connectors added on claude.ai are off.** They run at Anthropic, which would read everything before it is masked. The same service usually works if you add its own server to the client.
@@ -371,7 +371,7 @@ cd zytto
 uv sync --locked --python 3.12
 uv run zytto setup --ocr-only          # enough for the unit tests
 uv run python -m unittest discover
-uv run zytto setup                     # the two models, for the benchmarks
+uv run zytto setup --models            # the two models, for the benchmarks
 uv run python -m bench.requests
 uv run --group bench python -m bench.compare  # before every push: nothing slower or worse than origin/main
 uv run --group bench python -m bench.code --normal  # --zytto-code next to the normal mode

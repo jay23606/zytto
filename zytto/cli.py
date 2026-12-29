@@ -23,11 +23,11 @@ A menu at the start lets you choose the mode: Documents, with AI, or Code, with 
   --zytto-type     restore non-secret values for typing in matching Hyprland windows (Linux)
   --zytto-preview  approve the final JSON of each model request in a local window
 
-zytto setup [--documents | --no-documents | --ocr-only]
-                   Download the models, or check them after an update. Asks whether to add PDFs and images.
-                   --ocr-only: only what the unit tests need, without the models
+zytto setup [--documents | --no-documents] [--models]
+                   Download what is missing, or check it after an update. Asks whether to add PDFs and images.
+                   --models: also the AI models for Documents and Max, which otherwise come when you first choose one of them
 zytto mail         Set up your mail for the clients: only for reading, and anonymized.
-zytto mcp          Choose the MCP servers to use. All are on and anonymized until you untick them.
+zytto mcp          Choose the MCP servers to use. A new one is off until you tick it. Every start shows this list too, with your last choice.
 zytto config       Choose what --zytto-code hides, such as dates, and which files with rules and words it uses.
 zytto hide [WORD ...]  Always hide these words, in every mode, such as a client called Bluebird. Without a word it asks for them.
                    --list: see and remove them
@@ -83,12 +83,13 @@ def summary(options: set[str]) -> str:
 
 def load_engine(models: bool = True) -> tuple[Engine, bytes]:
     """models: False for a mode that works without AI."""
-    needed = ("rizzo/model.onnx", "gliner/model.safetensors") if models else ()
-    if not all((MODELS / f).exists() for f in (*needed, "ocr/osd.traineddata", "fzf.exe" if WINDOWS else "fzf")):
+    if not all((MODELS / f).exists() for f in ("ocr/osd.traineddata", "fzf.exe" if WINDOWS else "fzf")):
         raise SystemExit("[zytto] setup is not complete. Run: zytto setup")
     if not models:
         key = load_key(STATE)
         return Engine([], key), key
+    from .setup import offer_models
+    offer_models()
     say("loading Rizzo and GLiNER2...")
     import logging
     logging.getLogger("transformers").setLevel(logging.ERROR)
@@ -319,12 +320,16 @@ def start(adapter: adapters.Adapter, rest: list[str], options: set[str], to_scan
     adapter.check(rest, env, options)
     binary = program(adapter, rest)
     with running(STATE):
-        if not run and not to_scan and adapter.opens(rest) and all(s.isatty() for s in (sys.stdin, sys.stdout, sys.stderr)):
+        somebody = not run and adapter.opens(rest) and all(s.isatty() for s in (sys.stdin, sys.stdout, sys.stderr))
+        if somebody and not to_scan:
             options = code_mode.choose(options, adapter.folder(rest))
             if options is None:
                 say("cancelled, nothing was started")
                 return 1
         check_options(options, adapter)
+        if somebody:
+            from . import mcp
+            mcp.ask(adapter.name, adapter.servers(Path.cwd(), rest, env))
         return session(adapter, binary, rest, options, to_scan, env, run)
 
 

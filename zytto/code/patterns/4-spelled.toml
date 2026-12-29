@@ -1,0 +1,5 @@
+# Words written letter by letter: F e r r a n t i. Also how text from a scan often looks
+# From five letters, so that x y z and W A S D stay readable.
+[[rule]]
+name = "NAME"
+pattern = '[^\W\d_](?:[ \u00a0]{1,3}[^\W\d_]){4,}'

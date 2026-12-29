@@ -56,8 +56,13 @@ jobs:
           ./python -m pip install -q "$wheel" ${{ (runner.os == 'Linux' || runner.arch == 'ARM64' && runner.os == 'Windows') && '--extra-index-url https://download.pytorch.org/whl/cpu' || '' }}
           ./zytto --help
           ./python -c "import torch, onnxruntime, gliner2; print('torch', torch.__version__); assert torch.version.cuda is None"
+  models:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/models.yml
+    with:
+      only: ubuntu-24.04
   publish:
-    needs: test
+    needs: [test, models]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from bench.through import agy_request, anonymize_request, codex_request
 from zytto import adapters, cli, mcp, servers, typed
+from zytto.collect import canon
 from zytto.engine import Engine
 from zytto.scan import FZF
 from zytto.restore import restore_input
@@ -92,6 +93,15 @@ def in_terminal(keys, on):
     return json.loads(seen.partition(b"PICKED ")[2].partition(b" END")[0])
 
 
+class Whole:
+    """Finds a text that is nothing but this name."""
+    def __init__(self, name):
+        self.name = name
+
+    def detect(self, text):
+        return [Span(0, len(text), "PERSON", "gliner", .9)] if text == self.name else []
+
+
 class TypedTests(unittest.TestCase):
     def test_what_the_user_typed(self):
         for text, own in (
@@ -165,7 +175,54 @@ class TypedTests(unittest.TestCase):
             agy_request(body, e)
             hidden = body["contents"][1]["parts"][0]["functionCall"]["args"]
             self.assertNotIn("Plain", json.dumps(body))
-            self.assertEqual(AGY.format.tools.restore(e, tool, {**hidden, "Arguments": {"q": tags}}), {**args, "Arguments": {"q": [NAME, OTHER]}})
+            with patch.object(AGY.format.tools, "servers", ("Plain",)):
+                self.assertEqual(AGY.format.tools.restore(e, tool, {**hidden, "Arguments": {"q": tags}}), {**args, "Arguments": {"q": [NAME, OTHER]}})
+
+    def test_an_answer_may_hold_a_word_of_the_server_or_tool(self):
+        """Only the answer tells that this word is private, and the call before it holds it too."""
+        class Sender:
+            def detect(self, text):
+                return [Span(6, len(text), "PERSON", "gliner", .9)] if text.startswith("From: ") else []
+        for hidden in ("Search", "Plain", "Mail"):
+            with self.subTest(hidden):
+                e = Engine([Sender()], b"k" * 32)
+                args = {"ServerName": "plain-mail", "ToolName": "mail_search", "Arguments": {"limit": 1}}
+                call = {"id": "a", "name": "call_mcp_tool", "args": dict(args)}
+                agy_request({"contents": [{"role": "user", "parts": [{"text": "read the last one"}]}, {"role": "model", "parts": [{"functionCall": call}]},
+                                          {"role": "user", "parts": [{"functionResponse": {"id": "a", "name": "call_mcp_tool", "response": {"output": f"From: Marco {hidden}"}}}]}]}, e)
+                self.assertNotEqual(call["args"], args)
+                self.assertNotIn(hidden.lower(), json.dumps(call["args"]).lower())
+                with patch.object(AGY.format.tools, "servers", ("plain-mail",)), patch.object(AGY.format.tools, "_tools", lambda server: {"mail_search"}):
+                    self.assertEqual(AGY.format.tools.restore(e, "call_mcp_tool", call["args"]), args)
+
+    def test_only_the_call_itself_names_a_server(self):
+        """A parameter that is called like that is data: it is masked, and its value gets nothing from the answer."""
+        for name, args in (("call_mcp_tool", {"ServerName": "crm", "ToolName": "find", "Arguments": {"ServerName": NAME, "ToolName": "x"}}), ("mcp_monitor_status", {"ServerName": NAME})):
+            with self.subTest(name), patch.object(AGY.format.tools, "servers", ("crm", "monitor")):
+                e = Engine([Whole(NAME)], b"k" * 32)
+                call = {"id": "a", "name": name, "args": args}
+                agy_request({"contents": [{"role": "model", "parts": [{"functionCall": call}]}, {"role": "user", "parts": [{"functionResponse": {"id": "a", "name": name, "response": {"output": "write to lea@example.test"}}}]}]}, e)
+                self.assertNotIn(NAME, json.dumps(call))
+                self.assertEqual(set(e.given_by), {"crm" if name == "call_mcp_tool" else "monitor"})
+
+    def test_a_server_with_two_underscores_gets_nothing_of_another(self):
+        e = engine("mail")
+        tag = e.by_value[NAME]
+        e.given_by["mail"] = {tag}
+        for tool, shown in (("mcp__mail__read", NAME), ("mcp__mail__archive__read", tag)):
+            self.assertEqual(restore_input(e, tool, {"id": tag}), {"id": shown})
+
+    def test_a_call_that_is_masked_again_shows_nothing_new(self):
+        """The title of a window is only known from its place. Another word in the call becomes private later."""
+        e = Engine([], b"k" * 32)
+        tag = e.tag_field("ID", "Orchid Plan")
+        e.tool_inputs[canon({"title": "Orchid Plan", "why": "ask Harbor"})] = {"title": tag, "why": "ask Harbor"}
+        e.hide_always({"Harbor": "PERSON"})
+        body = {"messages": [{"role": "assistant", "content": [{"type": "tool_use", "id": "a", "name": "mcp__desk__activate", "input": {"title": "Orchid Plan", "why": "ask Harbor"}}]}]}
+        for _ in range(2):
+            sent = json.dumps(anonymize_request(json.loads(json.dumps(body)), e))
+            self.assertIn(tag, sent)
+            self.assertNotRegex(sent, "Orchid|Harbor")
 
     def test_the_direct_names_of_agy(self):
         """A tool marked as eager is called mcp_server_tool there, not through call_mcp_tool."""
@@ -278,53 +335,67 @@ class ChoiceTests(Settings):
             for adapter in (CLAUDE, AGY, CODEX):
                 self.assertIsInstance(servers.with_choices(adapter.servers(self.project, ["--mcp-config"], {})), list)
         self.state.mkdir()
-        self.assertTrue(servers.with_choices([Server("a", "x", "y")])[0].on)  # nothing chosen yet
-        for value, on in (([], True), ("off", False), ("typed", True)):  # typed: 0.3.0b19
-            (self.state / "config.json").write_text(json.dumps({Server("a", "x", "y").key: value}))
-            self.assertEqual(servers.with_choices([Server("a", "x", "y")])[0].on, on)
+        new = servers.with_choices([Server("a", "x")])[0]
+        self.assertFalse(new.on or new.known)  # nothing chosen yet
+        for value, on in (([], False), ("off", False), ("typed", False), ("on", True)):  # typed: 0.3.0b19
+            (self.state / "config.json").write_text(json.dumps({Server("a", "x").key: value}))
+            self.assertEqual(servers.with_choices([Server("a", "x")])[0].on, on)
         for text in ("", "[]", "{", "[" * 50_000):  # what the user turned off must not come back without a word
             (self.state / "config.json").write_text(text)
             for use in (servers.with_choices, lambda found: servers.choose(found, [])):
                 with self.assertRaisesRegex(SystemExit, "cannot be read"):
-                    use([Server("a", "x", "y")])
+                    use([Server("a", "x")])
 
     def test_a_choice_belongs_to_one_server(self):
-        mine = Server("gmail", "https://gmailmcp.googleapis.com/mcp/v1", "user", "gmailmcp.googleapis.com")
+        mine = Server("gmail", "https://gmailmcp.googleapis.com/mcp/v1", "gmailmcp.googleapis.com")
         servers.choose([], [mine])
         self.assertNotIn("gmailmcp", (self.state / "config.json").read_text())
-        for other, on in ((mine, False), (Server("gmail", "https://other.test/mcp", "user"), True), (Server("gmail", mine.target, "another client"), False), (Server("mail", mine.target, "user"), True), (Server("x", "x", "y", unavailable="off"), False)):
+        for other, on in ((mine, False), (Server("gmail", "https://other.test/mcp"), False), (Server("mail", mine.target), False), (Server("x", "x", unavailable="off"), False)):
             self.assertEqual(servers.with_choices([other])[0].on, on)
+        self.assertEqual([s.known for s in servers.with_choices([mine, Server("gmail", "https://other.test/mcp")])], [True, False])
         if os.name != "nt":
             self.assertEqual((self.state / "config.json").stat().st_mode & 0o077, 0)
         servers.choose([mine], [])
         self.assertTrue(servers.with_choices([mine])[0].on)
-        (self.state / "config.json").write_text(json.dumps({mine.old_key: "off"}))  # saved by 0.3.0b19
-        self.assertFalse(servers.with_choices([mine])[0].on)
-        servers.choose([mine], [])
-        self.assertEqual(json.loads((self.state / "config.json").read_text()), {})
+        self.assertFalse(servers.with_choices([Server("gmail", "https://other.test/mcp")])[0].on)  # the same name at another address
+        self.assertEqual(json.loads((self.state / "config.json").read_text()), {mine.key: "on"})
+
+    def test_another_value_of_a_variable_is_another_address(self):
+        entry = {"crm": {"url": "${CRM_URL:-https://a.example.com}/mcp"}}
+        servers.choose(servers.from_entries(entry), [])
+        for value, host, on in ("", "a.example.com", True), ("https://b.example.com", "b.example.com", False):
+            with patch.dict(os.environ, CRM_URL=value):
+                found = servers.with_choices(servers.from_entries(entry))[0]
+                self.assertEqual((found.host, found.on), (host, on))
+
+    def test_a_variable_stays_one_argument(self):
+        with patch.dict(os.environ, {"TOOL": 'C:\\my "tools"\\x.exe', "ARG": 'a", "b'}):
+            one, two = servers.from_entries({"x": {"command": "${TOOL}", "args": ["${ARG}"]}})[0], servers.from_entries({"x": {"command": "${TOOL}", "args": ["a", "b"]}})[0]
+        self.assertEqual(json.loads(one.target), ['C:\\my "tools"\\x.exe', ['a", "b']])
+        self.assertNotEqual(one.key, two.key)
 
     def test_two_servers_of_one_name(self):
-        a, b, c = Server("my-crm", "a", "x", on=True), Server("my_crm", "b", "x"), Server("My-CRM", "c", "x", on=True)
+        a, b, c = Server("my-crm", "a", on=True), Server("my_crm", "b"), Server("My-CRM", "c", on=True)
         self.assertEqual(servers.receiving([a]), {"my_crm"})
         self.assertEqual(servers.receiving([a, b]), frozenset())  # a call does not say which one
         self.assertEqual(servers.receiving([a, c]), {"my_crm"})
-        self.assertEqual(servers.receiving([a, Server("my_crm", "b", "x", unavailable="off")]), {"my_crm"})
-        self.assertEqual(servers.receiving([Server("a__b", "x", "y", on=True)]), frozenset())
+        self.assertEqual(servers.receiving([a, Server("my_crm", "b", unavailable="off")]), {"my_crm"})
+        self.assertEqual(servers.receiving([Server("a__b", "x", on=True)]), frozenset())
 
     def test_a_server_that_is_off(self):
-        servers_ = [Server("my crm", "x", "y"), Server("mail", "x", "y", on=True)]
+        servers_ = [Server("my crm", "x"), Server("mail", "x", on=True)]
         command, _ = CLAUDE.command("claude", ["hi"], "http://127.0.0.1:1/s", self.root, servers_)
         deny = json.loads(Path(command[command.index("--settings") + 1]).read_text())["permissions"]["deny"]
         self.assertIn("mcp__my_crm", deny)
         self.assertNotIn("mcp__mail", deny)
         # Two that differ only in how the name is written: a call does not say which one is meant.
-        pair = [Server("my-crm", "x", "y", "crm.test", on=True), Server("my_crm", "z", "y")]
+        pair = [Server("my-crm", "x", "crm.test", on=True), Server("my_crm", "z")]
         command, _ = CLAUDE.command("claude", ["hi"], "http://127.0.0.1:1/s", self.root, pair)
         self.assertLessEqual({"mcp__my-crm", "mcp__my_crm"}, set(json.loads(Path(command[command.index("--settings") + 1]).read_text())["permissions"]["deny"]))
         self.assertEqual(servers.open_hosts(pair, ()), [])
         with patch("zytto.adapters.codex._recent"), patch("zytto.adapters.codex._catalog", return_value=self.root):
-            found = servers.from_entries({"crm": {"command": "x"}, "web": {"url": "https://mcp.example.com/?key=topsecret"}}, "home") + servers.from_entries({"crm": {"url": "https://a.test"}}, "project")
-            command, _ = CODEX.command("codex.exe", [], "http://127.0.0.1:1/s", self.root, [*found, Server("mail", "x", "y", on=True)])
+            found = servers.from_entries({"crm": {"command": "x"}, "web": {"url": "https://mcp.example.com/?key=topsecret"}}) + servers.from_entries({"crm": {"url": "https://a.test"}})
+            command, _ = CODEX.command("codex.exe", [], "http://127.0.0.1:1/s", self.root, [*found, Server("mail", "x", on=True)])
             both, _ = CODEX.command("codex.exe", [], "http://127.0.0.1:1/s", self.root, [replace(found[0], on=True), found[2]])  # one of two with this name is off
         self.assertEqual([c for c in both if c.startswith("mcp_servers.")], ["mcp_servers.crm.enabled=false", 'mcp_servers.crm.command="off"'])
         # Codex does not start if a server that it did not read itself has nothing but enabled=false.
@@ -334,7 +405,7 @@ class ChoiceTests(Settings):
         """agy starts them all, so the call itself goes nowhere. The model still reads the call that it wrote."""
         tools = AGY.format.tools
         with patch.object(tools, "off", frozenset()), patch.object(tools, "servers", ("my crm", "mail", "mail_box")):
-            AGY.command("agy", [], "http://127.0.0.1:1/s", self.root, [Server("my crm", "x", "y"), Server("mail", "x", "y", on=True), Server("mail_box", "x", "y"), Server("gone", "x", "y", unavailable="off")])
+            AGY.command("agy", [], "http://127.0.0.1:1/s", self.root, [Server("my crm", "x"), Server("mail", "x", on=True), Server("mail_box", "x"), Server("gone", "x", unavailable="off")])
             for name, args, off in (("call_mcp_tool", {"ServerName": "My CRM", "ToolName": "find", "Arguments": {"q": "x"}}, True), ("call_mcp_tool", {"ServerName": "mail", "ToolName": "find", "Arguments": {}}, False),
                                     ("mcp_my_crm_find", {"q": "x"}, True), ("mcp_my_crm_find", None, True), ("mcp_mail_find", {"q": "x"}, False), ("mcp_mail_box_find", {"q": "x"}, True), ("read_file", {"Path": "x"}, False)):
                 with self.subTest(name=name, args=args):
@@ -362,7 +433,7 @@ class ChoiceTests(Settings):
                             ("https://gmailmcp.googleapis.com/mcp/v1", ["gmailmcp.googleapis.com", *servers.GOOGLE]), ("https://openai.com/x", []), ("https://com/x", []), ("https://chatgpt.com/x", []),
                             ("https://.openai.com/x", []), ("https://a,*/x", []), ("https://*/x", []), ("https://a.test,.com/x", []), ("https://openai.com./x", []), ("https://[bad/x", []), ("file:///etc/passwd", []), ("npx", [])):
             with self.subTest(url):
-                found = servers.from_entries({"x": {"url": url}}, "y")
+                found = servers.from_entries({"x": {"url": url}})
                 self.assertEqual(servers.open_hosts([replace(s, on=True) for s in found], closed), opened)
                 self.assertEqual(servers.open_hosts(found, closed), [])
 
@@ -385,7 +456,7 @@ class ConfigTests(Settings):
 
     def test_the_list(self):
         out = self.run_mcp()
-        self.assertEqual([line.split() for line in out.splitlines()], [["[x]", "a__b", "claude"], ["[x]", "gmail", "claude", "mail.example.com"], ["[x]", "gmail", "codex"], ["[x]", "notes", "agy,", "claude"]])
+        self.assertEqual([line.split() for line in out.splitlines()], [["[", "]", "a__b", "claude"], ["[", "]", "gmail", "claude", "mail.example.com"], ["[", "]", "gmail", "codex"], ["[", "]", "notes", "agy,", "claude"]])
         self.assertNotIn("topsecret", out)  # and nothing of claude.ai, which is always off
 
     def test_ticking(self):
@@ -396,7 +467,7 @@ class ConfigTests(Settings):
                 keyboard.isatty.return_value = True
                 self.run_mcp(tty=True)
             return seen[0]
-        self.assertEqual(ticks(1, 3), [0, 1, 2, 3])
+        self.assertEqual(ticks(1, 3), [])
         self.assertEqual([self.on(*x) for x in ((CLAUDE, "gmail"), (CODEX, "gmail"), (CLAUDE, "Gmail"), (AGY, "notes"), (CLAUDE, "notes"), (CLAUDE, "a__b"))], [True, False, False, True, True, False])
         self.assertIn("[ ] a__b", self.run_mcp())
         self.assertEqual(ticks(2), [1, 3])
@@ -405,6 +476,29 @@ class ConfigTests(Settings):
             keyboard.isatty.return_value = True
             self.assertIn("Nothing changed", self.run_mcp(tty=True))
         self.assertTrue(self.on(CODEX, "gmail"))
+
+    def test_every_start_asks_with_the_last_choice(self):
+        def start(answer):
+            """(ticked, new) as the start of a session shows them."""
+            seen = []
+            def tick(lines, on, header, add):
+                self.assertEqual([line.split()[0] for line in lines], ["a__b", "gmail", "notes"])  # never those of claude.ai
+                seen.append(([lines[n].split()[0] for n in on], header.split("\n")[0].partition("New: ")[2]))
+                return answer
+            with patch("zytto.scan.tick", tick), patch("zytto.scan.FZF", Path(__file__)), redirect_stdout(io.StringIO()):
+                mcp.ask("claude", CLAUDE.servers(self.project, [], {}))
+            return seen[0]
+        self.assertEqual(start(None), ([], "a__b, gmail, notes"))
+        self.assertFalse(self.on(CLAUDE, "gmail"))  # Esc
+        self.assertEqual(start(("save", "", [1, 2])), ([], "a__b, gmail, notes"))
+        self.assertEqual(start(("save", "", [1])), (["gmail", "notes"], ""))
+        self.assertEqual(start(None), (["gmail"], ""))
+        self.assertTrue(self.on(CLAUDE, "gmail"))
+        self.write(".claude.json", {"mcpServers": {"gmail": {"url": "https://elsewhere.example.com/mcp"}, "a__b": {"command": "x"}, "notes": {"command": "x"}}})
+        self.assertEqual(start(None), ([], "gmail"))  # another address
+        self.write(".claude.json", {})
+        with patch("zytto.scan.tick", side_effect=AssertionError):
+            mcp.ask("claude", CLAUDE.servers(self.project, [], {}))  # nothing to choose
 
     @unittest.skipUnless(FZF.exists() and os.name != "nt", "needs fzf and a terminal")
     def test_the_real_list(self):
@@ -420,17 +514,15 @@ class ConfigTests(Settings):
 
 class List(unittest.TestCase):
     def test_one_row_for_one_server(self):
-        """Clients write the same server in two ways, and 0.3.0b19 kept a choice for each client."""
+        """Clients write the same server in two ways."""
         from types import SimpleNamespace
-        one, two = servers.from_entries({"a": {"command": "x"}}, "one"), servers.from_entries({"a": {"command": "x", "args": []}}, "two")
+        one, two = servers.from_entries({"a": {"command": "x"}}), servers.from_entries({"a": {"command": "x", "args": []}})
         clients = {"claude": one, "codex": two}
         with tempfile.TemporaryDirectory() as d, patch.object(servers.with_choices, "__defaults__", (Path(d),)), patch.object(mcp.adapters, "names", lambda: list(clients)), \
                 patch.object(mcp.adapters, "load", lambda name: SimpleNamespace(name=name, servers=lambda *_: clients[name])):
-            self.assertEqual([(s.on, c) for s, c in mcp.rows(Path(d))], [(True, "claude, codex")])
-            Path(d, "config.json").write_text(json.dumps({two[0].old_key: "off"}))
-            self.assertEqual([s.on for s, _ in mcp.rows(Path(d))], [False])
-            servers.choose([s for s, _ in mcp.everywhere(Path(d))], [], Path(d))
-            self.assertEqual([s.on for s, _ in mcp.rows(Path(d))], [True])
+            self.assertEqual([(s.on, c) for s, c in mcp.rows(mcp.everywhere(Path(d)))], [(False, "claude, codex")])
+            servers.choose(two, [], Path(d))
+            self.assertEqual([s.on for s, _ in mcp.rows(mcp.everywhere(Path(d)))], [True])
 
 
 if __name__ == "__main__":

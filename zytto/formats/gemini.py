@@ -78,9 +78,9 @@ def _tools(request: dict) -> list[dict]:
 class _Collector(Collector):
     """Walks through a request. body: its outermost object."""
 
-    def __init__(self, engine, protocol, body: dict):
+    def __init__(self, engine, protocol, body: dict, tools):
         super().__init__(engine, False, protocol)
-        self.body = body
+        self.body, self.tools = body, tools
         self.conversation = body.get("request", body)["contents"]
         self.counts = {"pdf": 0, "images": 0, "unreadable": 0}
         self.attached: list[dict] = []  # results that carry files of their own
@@ -159,15 +159,17 @@ class _Collector(Collector):
                 if key == "args" and isinstance(value, dict) and isinstance(node, dict) and "name" in node:
                     original = self.engine.tool_inputs.get(canon(value))
                     if original is not None:
-                        self.replayed.append((node, key, value))
+                        self.replayed.append((node, key))
                         node[key] = original
                         continue
+                    if call:
+                        self.readable += [(value, k) for k in self.tools.addressed(node["name"], value) if _WORD.fullmatch(value[k])]
                 first = len(self.slots)
                 self.walk(value, inside, dynamic or key in ("args", "response"), not dynamic and key in CALLS + RESULTS)
                 if value is self.conversation:
                     self.heard(first)
             elif isinstance(value, str):
-                if not self.is_code(node, key, value, inside, dynamic, call):
+                if not any(box is node and k == key for box, k in self.readable) and not self.is_code(node, key, value, inside, dynamic, call):
                     self.text(node, key, key in ("text", "content", "output") or inside or dynamic)
                     if inside:
                         self.documents.add(value)
@@ -176,8 +178,8 @@ class _Collector(Collector):
                 self.number(node, key, value)
 
     def is_code(self, node, key, value: str, inside: bool, dynamic: bool, call: bool) -> bool:
-        if dynamic:  # a call goes to a server by its name. If the user hid this very word, it comes back in the call
-            return key in ("ServerName", "ToolName") and "ServerName" in node and not inside and bool(_WORD.fullmatch(value)) and not self.leaks(value)
+        if dynamic:
+            return False
         if key in self.protocol.sealed_keys or node is self.body and key in ("model", "project", "requestId", "userAgent", "requestType"):
             return True
         # The id and name of a call pair it with its result.
@@ -307,7 +309,7 @@ class Gemini(Format):
         request = body.get("request", body)
         if not isinstance(request, dict) or not isinstance(request.get("contents"), list):
             raise Blocked("missing Gemini contents")
-        c = _Collector(engine, self.protocol, body)
+        c = _Collector(engine, self.protocol, body, self.tools)
         c.schema_secrets(request.get("tools") or [])
         for tool in _tools(request):
             note_numbers(engine, tool)

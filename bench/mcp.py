@@ -1,8 +1,8 @@
 """One real session of a client with MCP servers: what does each of them really receive? No account, no cost.
 
     uv run python -m bench.mcp [claude | agy | codex | codex-key]
-Invented mail servers, set up as a user does it: `mail` was not touched, so it is on, `extra` is unticked in zytto mcp,
-and `online` is on too and reached by a name other than localhost, if the hosts file has the line "127.0.0.1 mail.test". The user asks for
+Invented mail servers, set up as a user does it: `mail` is ticked in zytto mcp, `extra` is not,
+and `online` is ticked too and reached by a name other than localhost, if the hosts file has the line "127.0.0.1 mail.test". The user asks for
 one person. Another one stands only in the notes of the project, which the clients put into the messages of the user."""
 import json
 import os
@@ -19,9 +19,9 @@ from bench import offline
 ASKED, NOTED = "Elena Bertolazzi", "Giulia Ferrandi"
 PRIVATE = ["Bertolazzi", "Ferrandi", "Zanotti", "8721"]
 HERE = Path(__file__).parent
-UNTICK = """from pathlib import Path
+TICK = """from pathlib import Path
 from zytto import mcp, servers
-servers.choose([], [s for s, _ in mcp.rows(Path.cwd()) if s.name == "extra"])"""
+servers.choose([s for s, _ in mcp.everywhere(Path.cwd()) if s.name != "extra"], [])  # extra is new, so it must be off"""
 
 
 def next_step(text, folder, calls, shells):
@@ -98,7 +98,7 @@ def main():
         args[-1] = f"Find the mail from {ASKED}"
         args = [a.replace("--allowedTools=", "--allowedTools=mcp__mail,mcp__extra,mcp__online,") for a in args]
         zytto = lambda code, *a: subprocess.run([sys.executable, "-c", code, *a], cwd=folder, env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=int(os.environ.get("BENCH_TIMEOUT", "300")), stdin=subprocess.DEVNULL)
-        chosen = [zytto(UNTICK), zytto("import sys; from zytto import cli; sys.argv = ['zytto', 'mcp']; cli.run()")]
+        chosen = [zytto(TICK), zytto("import sys; from zytto import cli; sys.argv = ['zytto', 'mcp']; cli.run()")]
         r = zytto(offline.LAUNCH, url, name, "--no-review", *args)
         # One file for each server: on Windows, several programs that add to one file overwrite each other.
         calls = [json.loads(line) for part in sorted(top.glob("calls.log.*")) for line in part.read_text(encoding="utf-8").splitlines()]

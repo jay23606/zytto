@@ -18,7 +18,8 @@ MODES = {AI: "Documents (AI)\n  Best for names, companies, addresses: 98% hidden
 HEADER = ("How should Zytto hide your private data?\n"
           "Up/Down = choose   Enter = start   Esc = cancel\n"
           "Tested on invented data, no guarantee.\n"
-          "Client names that are normal words, like Bluebird, often stay readable.")
+          "A client called like a normal word, such as Bluebird? zytto hide")
+FIRST = "\nDocuments and Max first download their AI models, 1.9 GB. Code does not."
 
 
 class Choices:
@@ -52,11 +53,12 @@ class Choices:
 def show(first: str) -> str | None:
     """The mode that the user picked with the arrow keys, first is under the cursor. None after Esc."""
     from ..scan import FZF, fzf_env
+    from ..setup import has_models
     if not FZF.exists():
         raise SystemExit("[zytto] setup is not complete. Run: zytto setup")
     modes = list(MODES)
-    r = subprocess.run([str(FZF), "--sync", "--no-sort", "--no-multi", "--no-input", "--no-info", "--no-scrollbar", "--wrap", "--wrap-sign=  ", "--gap", "--gap-line= ", "--read0", "--layout=reverse", "--height=16", "--delimiter=\t", "--with-nth=2..",
-                        f"--bind=start:pos({modes.index(first) + 1})", "--header", HEADER],
+    r = subprocess.run([str(FZF), "--sync", "--no-sort", "--no-multi", "--no-input", "--no-info", "--no-scrollbar", "--wrap", "--wrap-sign=  ", "--gap", "--gap-line= ", "--read0", "--layout=reverse", "--height=17", "--delimiter=\t", "--with-nth=2..",
+                        f"--bind=start:pos({modes.index(first) + 1})", "--header", HEADER + ("" if has_models() else FIRST)],
                        input="\0".join(f"{mode}\t{text}" for mode, text in MODES.items()).encode(), stdout=subprocess.PIPE, env=fzf_env())
     if r.returncode == 130:
         return None

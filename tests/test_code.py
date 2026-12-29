@@ -54,6 +54,9 @@ class GeneralRules(unittest.TestCase):
         self.check({"the invoice for ferretto is late": "the invoice for WORD is late", "Ferretto called": "NAME called", "Don't move it, we won’t": "Don't move it, we won’t", "name='Ferretto'then": "name='NAME'then",
                     "please ask Grant about the grant": "please ask NAME about the grant", "a word like Zürich or Łódź": "a word like NAME or NAME"})
 
+    def test_letter_by_letter(self):
+        self.check({"ask F e r r e t t o today": "ask NAME today", "m a r i o  f e r r e t t o": "NAME", "F\u00a0E\u00a0R\u00a0R\u00a0E": "NAME", "x y z": "x y z", "W A S D keys": "W A S D keys", "for i in a b c": "for i in a b c"})
+
     def test_a_known_word_inside_a_longer_one_stays(self):
         self.check({"open HouseOfFerretto": "open HouseOfNAME", "getFerrettoInvoice()": "getNAMEInvoice()", "src/ferretto_backup.py": "src/WORD_backup.py",
                     "class InvoiceParser": "class InvoiceParser", "MarioFerretto": "NAME"})
@@ -479,11 +482,13 @@ class Menu(unittest.TestCase):
     def test_an_option_or_nobody_at_the_keyboard_needs_no_menu(self):
         from zytto import adapters, cli
         def started(*argv, tty=True):
-            with patch.object(cli, "STATE", self.state), patch.object(cli, "session", lambda a, b, rest, options, *_: self.options.append(options) or 0), patch.object(cli, "program"), \
+            with patch("zytto.mcp.ask") as servers, patch.object(cli, "STATE", self.state), patch.object(cli, "session", lambda a, b, rest, options, *_: self.options.append(options) or 0), patch.object(cli, "program"), \
                     patch.object(cli.system, "window_problem", return_value=None), patch.object(menu, "choose", return_value=self.answer) as asked, patch.object(cli.sys, "argv", ["zytto", *argv]), \
                     patch("sys.stdin.isatty", return_value=tty), patch("sys.stdout.isatty", return_value=True), patch("sys.stderr.isatty", return_value=True), patch.object(adapters.Adapter, "check"), \
                     patch.object(adapters.load(argv[0]).__class__, "check"), patch.object(cli, "say"):
-                return cli.main(), asked.called
+                code = cli.main()
+                self.assertEqual(servers.called, tty and code == 0 and adapters.load(argv[0]).opens([a for a in argv[1:] if not a.startswith("--zytto")]))
+                return code, asked.called
         self.options, self.answer = [], "--zytto-code"
         for name in adapters.names():
             self.assertEqual(started(name), (0, True))

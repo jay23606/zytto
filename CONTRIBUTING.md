@@ -20,7 +20,7 @@ uv run zytto setup --ocr-only
 uv run python -m unittest discover
 ```
 
-This is enough for most changes. It needs no account and doesn't download the two models. Without `--ocr-only`, `zytto setup` also downloads the models (about 1.9 GB), which the benchmarks need.
+This is enough for most changes. It needs no account and doesn't download the two models. `uv run zytto setup --models` also downloads the models (about 1.9 GB), which the benchmarks need.
 
 To use your source as the `zytto` command, in any folder and without a release:
 

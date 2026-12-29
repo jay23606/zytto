@@ -123,9 +123,9 @@ class LeakTests(unittest.TestCase):
         with patch.object(codex, "_recent"), patch.object(codex, "_catalog", return_value="c"), patch.object(codex, "WINDOWS", False):
             normal = adapter.command("codex", [*adapter.question], "http://127.0.0.1:1/k", self.root)[0]
             adapter.asking = True
-            asking = adapter.command("codex", [*adapter.question], "http://127.0.0.1:1/k", self.root, [Server("crm", '["crm", []]', "x")])[0]
+            asking = adapter.command("codex", [*adapter.question], "http://127.0.0.1:1/k", self.root, [Server("crm", '["crm", []]')])[0]
             with self.assertRaisesRegex(SystemExit, "my.crm"):
-                adapter.command("codex", [*adapter.question], "http://127.0.0.1:1/k", self.root, [Server("my.crm", '["crm", []]', "x")])
+                adapter.command("codex", [*adapter.question], "http://127.0.0.1:1/k", self.root, [Server("my.crm", '["crm", []]')])
         self.assertNotIn("features.shell_tool=false", normal)
         self.assertIn("features.shell_tool=false", asking)
         self.assertIn("mcp_servers.crm.enabled=false", asking)

@@ -151,7 +151,7 @@ class _Collector(Collector):
         self.calls.append((item, holder))
         original = self.engine.tool_inputs.get(canon(args))
         if original is not None:
-            self.replayed.append((holder, "args", args))
+            self.replayed.append((holder, "args"))
             holder["args"] = original
         else:
             self.strings(args, True)

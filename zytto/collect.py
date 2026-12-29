@@ -30,13 +30,14 @@ class Collector:
     def __init__(self, engine: Engine, allow_images: bool = False, protocol: Protocol = PLAIN):
         self.engine, self.allow_images, self.protocol = engine, allow_images, protocol
         self.slots: list[tuple[object, object, str, bool]] = []  # container, key, text, use models
+        self.readable: list[tuple[object, object]] = []  # container, key of text that is only masked where the final check would refuse it
         self.keys: list[dict] = []  # keys can be personal data too
         self.secrets: list[str] = []
         self.numbers: list[tuple[object, object]] = []  # sent as they are, unless the user picked one
         self.documents: set[str] = set()  # what tools and attachments brought in
         self.said: set[str] = set()  # every text of the conversation, for --zytto-code
         self.results: list[tuple[object, object]] = []  # container, key of text that tools and images brought in
-        self.replayed: list[tuple[dict, str, object]] = []  # tool calls sent back as written: container, key, real input
+        self.replayed: list[tuple[dict, str]] = []  # tool calls sent back as written: container, key
 
     def text(self, box, key, models: bool = True) -> None:
         if not isinstance(box[key], str):
@@ -120,7 +121,7 @@ class Collector:
 
     def sweep(self) -> None:
         """Whatever the final check would refuse in rewritten text is masked here; verify() still runs afterwards."""
-        slots = [(box, key, text) for box, key, text, _ in self.slots if not isinstance(box, dict) or key in box]
+        slots = [(box, key, text) for box, key, text in [*(slot[:3] for slot in self.slots), *((*place, None) for place in self.readable)] if not isinstance(box, dict) or key in box]
         if not self.leaks([box[key] for box, key, _ in slots]):
             return
         for box, key, text in slots:
@@ -139,9 +140,8 @@ class Collector:
         while stale := [x for x in pending if self.leaks(x[0][x[1]])]:
             pending = [x for x in pending if not any(x is y for y in stale)]
             again = Collector(self.engine, self.allow_images, self.protocol)
-            for box, key, real in stale:
-                box[key] = real
-                again.strings(real, False)
+            for box, key in stale:  # as it was sent before, because what only its place told, such as the title of a window, is not found again
+                again.strings(box[key], False)
             again.heard(0)
             again.apply()
             self.slots += again.slots

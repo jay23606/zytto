@@ -316,11 +316,11 @@ class ClientTests(unittest.TestCase):
                      ["--search"], ["exec", "--profile=x"], ["--enable", "apps"], ["-c", "model_provider=x"], ["-cmodel_provider=x"], ["-c=model_provider=x"], ["--config", "model_providers.x.base_url=1"],
                      ["--config=features.apps=true"], ["-c", '"features".apps=true'], ["exec", "-c", "chatgpt_base_url='x'"],
                      ["-c", "model_provider\t=x"], ["-c", "features\t.apps=true"], ["-c", "\u00a0model_provider\u2003=x"], ["-c", "'model_provider'=x"], ["-c", "shell_environment_policy={}"], ["-cshell_environment_policy.inherit=all"],
-                     ["debug", "app-server"], ["debug", "-c", "model=x", "app-server"], ["tcp-tunnel"]):
+                     ["debug", "app-server"], ["debug", "-c", "model=x", "app-server"], ["tcp-tunnel"], ["-c", 'mcp_servers."my.crm".command=x']):
             with self.subTest(args=args), self.assertRaises(SystemExit):
                 ADAPTER.check(args, {}, set())
         for args in ([], ["cloud is down"], ["exec", "cloud"], ["exec", "login"], ["-m", "cloud"], ["-c", "model_reasoning_effort=high"], ["resume", "--last"], ["exec", "--", "--oss"], ["-C", "/srv", "fix it"],
-                     ["-c", 'mcp_servers."my.crm".command=x'], ["-c", " model_verbosity = high"], ["debug", "models"], ["exec", "app-server"], ["debug the app-server"]):
+                     ["-c", " model_verbosity = high"], ["debug", "models"], ["exec", "app-server"], ["debug the app-server"]):
             ADAPTER.check(args, {}, set())
         with self.assertRaises(SystemExit):
             ADAPTER.check([], {"OPENAI_BASE_URL": "https://x.test"}, set())

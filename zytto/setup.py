@@ -1,4 +1,4 @@
-"""zytto setup: check the needed programs, then download what is missing and verify every model file."""
+"""zytto setup: check the needed programs, then download what is missing and verify every file. The AI models only come when a mode needs them."""
 import hashlib
 import os
 import platform
@@ -164,18 +164,34 @@ def run_all(todo, what):
         print("They work in new terminals.")
 
 
-def download_models(ocr_only=False):
+def has_models() -> bool:
+    return all((ROOT / folder / name).is_file() for folder, (_, _, files) in HUB.items() for name in files)
+
+
+def offer_models() -> None:
+    """Before the first session that needs them. Raises SystemExit if they are not there afterwards."""
+    if has_models():
+        return
+    # With "-p ... > file" nobody would see the question.
+    if not sys.stdout.isatty() or not ask("This mode needs the AI models, once: about 1.9 GB. Download them now?", True):
+        raise SystemExit("[zytto] The AI models are not here yet. Download them with: zytto setup --models\nThe Code mode works without them: --zytto-code")
+    # In a process of its own: the download has to let the model libraries online, and this one will hold private data.
+    if subprocess.run([sys.executable, "-P", "-m", "zytto.cli", "setup", "--models", "--no-documents"]).returncode or not has_models():
+        raise SystemExit("[zytto] The AI models could not be downloaded")
+
+
+def download(models: bool) -> None:
     ROOT.mkdir(parents=True, exist_ok=True)
-    if not ocr_only:
+    if models:
         for name in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"):  # detectors.py sets them, and either one stops the download
             os.environ.pop(name, None)
         from huggingface_hub import hf_hub_download
         for folder, (repo, revision, files) in HUB.items():
             for name, digest in files.items():
-                def download(part):
+                def from_hub(part):
                     source = hf_hub_download(repo, name, revision=revision, local_dir=part.parent / "hub")
                     shutil.move(source, part)
-                install(ROOT / folder / name, digest, download)
+                install(ROOT / folder / name, digest, from_hub)
     for lang, digest in OCR.items():
         path = ROOT / "ocr" / f"{lang}.traineddata"
         repo = ("tessdata/ced78752cc61322fb554c280d13360b35b8684e4" if lang == "osd" else
@@ -200,17 +216,19 @@ def download_models(ocr_only=False):
 
 
 def main(args):
-    if len(args) > 1 or not set(args) <= {"--documents", "--no-documents", "--ocr-only"}:
-        raise SystemExit("Usage: zytto setup [--documents | --no-documents | --ocr-only]\n--ocr-only: only what the unit tests need, without the two models")
+    given = set(args)
+    if not given <= {"--documents", "--no-documents", "--models", "--ocr-only"} or len(given - {"--models"}) > 1:
+        raise SystemExit("Usage: zytto setup [--documents | --no-documents | --ocr-only] [--models]\n--models: also the AI models for Documents and Max, instead of at their first start\n--ocr-only: only what the unit tests need, without questions")
     if (platform.system(), platform.machine()) not in FZF:
         raise SystemExit(f"{platform.system()} on {platform.machine()} is not supported")
-    ocr_only = args == ["--ocr-only"]
+    ocr_only = "--ocr-only" in given
+    models = "--models" in given or not ocr_only and any((ROOT / folder).exists() for folder in HUB)  # whoever has them gets those of the new version
     wanted = False
     if not ocr_only:
-        wanted = add_programs({"--documents": True, "--no-documents": False}.get("".join(args)))
-    print(f"Models: {ROOT} ({'OCR data and fzf only' if ocr_only else 'about 1.9 GB'}, only missing files are downloaded)", flush=True)
+        wanted = add_programs(True if "--documents" in given else False if "--no-documents" in given else None)
+    print(f"Files: {ROOT} ({'with the AI models, about 1.9 GB' if models else 'about 40 MB'}, only what is missing is downloaded)", flush=True)
     try:
-        download_models(ocr_only)
+        download(models)
     except KeyboardInterrupt:
         raise SystemExit(f"\nInterrupted. To continue: {' '.join(['zytto setup', *args])}. Finished files are kept.") from None
     missing = documents_missing()
@@ -224,5 +242,7 @@ def main(args):
     found = adapters.installed()
     if not found:
         print(f"Install {' or '.join(adapters.load(n).title for n in adapters.names())} and sign in before you start a session.")
+    if not models:
+        print("Code is ready. Documents and Max download their AI models, about 1.9 GB, when you first choose them. To do it now: zytto setup --models")
     print(f"Ready: zytto {version('zytto')}. Start with: zytto {'claude' if 'claude' in found or not found else found[0]}")
     return 0

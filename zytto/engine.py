@@ -256,7 +256,8 @@ class Engine:
         self.scans: dict[str, tuple[bool, list[Span]]] = {}  # text -> (models used, findings)
         self.sent: dict[str, str] = {}       # text as the CLI has it -> text as the provider got it
         self.replies: dict[str, str] = {}    # the same for text the provider wrote: replayed exactly
-        self.tool_inputs: dict[str, object] = {}
+        self.tool_inputs: dict[str, object] = {}  # the real arguments of a call -> as the provider wrote them. Kept when a new value turns out to be private: the provider
+        # learns nothing from its own words, and what they hide may be private only by its place. Collector.settle masks the rest
         self.typed_tags: set[str] = set()  # placeholders of names and contacts that the user typed
         self.receives: frozenset[str] = frozenset()  # the MCP servers that may get those, see servers.py
         self.given_by: dict[str, set[str]] = {}  # MCP server -> placeholders of values it gave us itself
@@ -342,7 +343,7 @@ class Engine:
                 self._strong_rx = None
                 self._verify_gen += 1
                 rx = re.compile("|".join(self._pattern(v) for v in added))
-                for cache in (self.sent, self.replies, self.tool_inputs):
+                for cache in (self.sent, self.replies):  # not tool_inputs: see there
                     for key in [k for k in cache if any(map(rx.search, readings(k)))]:
                         del cache[key]
 
@@ -452,7 +453,7 @@ class Engine:
 
     def _forget(self, value: str) -> None:
         forms, normal = self._is_name(value) and name_forms(value), unicodedata.normalize("NFKC", value)
-        for cache in (self.sent, self.replies, self.tool_inputs):
+        for cache in (self.sent, self.replies):
             for text in [t for t in cache if any(value in v or normal in v or forms and re.search(forms, v) for v in readings(t))]:
                 del cache[text]
 

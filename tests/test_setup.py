@@ -19,6 +19,11 @@ class Terminal(io.StringIO):
 
 
 class SetupTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
     def programs(self, args, typed=None, system="Linux", there=("apt-get",), root=False, code=0):
         """What setup would run on a computer that has only the given programs."""
         ran = []
@@ -28,7 +33,7 @@ class SetupTests(unittest.TestCase):
                 patch.object(setup.os, "geteuid", lambda: 0 if root else 1000, create=True), \
                 patch.object(setup.sys, "stdin", io.StringIO() if typed is None else Terminal(typed)), \
                 patch.object(setup.platform, "system", lambda: system), patch.object(setup.platform, "machine", lambda: {"Windows": "AMD64", "Darwin": "arm64"}.get(system, "x86_64")), \
-                patch.object(setup, "download_models"), \
+                patch.object(setup, "download") as self.download, patch.object(setup, "ROOT", self.root), \
                 patch.object(setup.subprocess, "run", lambda c: ran.append(" ".join(c)) or unittest.mock.Mock(returncode=code)), \
                 redirect_stdout(io.StringIO()) as out:
             self.assertEqual(setup.main(args), 0)
@@ -136,6 +141,46 @@ class SetupTests(unittest.TestCase):
     def test_unknown_option(self):
         with self.assertRaises(SystemExit):
             setup.main(["--documents", "--no-documents"])
+        for args in (["--ocr-only", "--documents"], ["--model"]):
+            with self.subTest(args), self.assertRaises(SystemExit):
+                setup.main(args)
+
+    def test_the_models_come_only_if_wanted_or_already_used(self):
+        there = ("apt-get", "less", "xterm")
+        for args, wanted in (([], False), (["--no-documents"], False), (["--models"], True), (["--documents", "--models"], True), (["--ocr-only", "--models"], True), (["--ocr-only"], False)):
+            with self.subTest(args):
+                out = self.programs(args, there=there)[1]
+                self.download.assert_called_once_with(wanted)
+                self.assertEqual("when you first choose them" in out, not wanted and args != ["--ocr-only"])
+        (self.root / "rizzo").mkdir()  # an update brings the models of the new version, and goes on where it was interrupted
+        self.programs(["--no-documents"], there=there)
+        self.download.assert_called_once_with(True)
+        self.programs(["--ocr-only"], there=there)
+        self.download.assert_called_once_with(False)
+
+    def test_the_first_session_with_ai_asks(self):
+        def offer(typed, there=False, shown=True):
+            def fetched(command):
+                self.assertIn("--models", command)
+                return unittest.mock.Mock(returncode=0)
+            with patch.object(setup, "ROOT", self.root), patch.object(setup, "has_models", side_effect=[there, True]), patch.object(setup.subprocess, "run", side_effect=fetched) as download, patch.object(setup.sys, "stdin", io.StringIO() if typed is None else Terminal(typed)), redirect_stdout(Terminal() if shown else io.StringIO()):
+                try:
+                    setup.offer_models()
+                except SystemExit as e:
+                    self.assertRegex(str(e), "zytto setup --models")
+                    download.assert_not_called()
+                    return False
+                return download.called
+        self.assertEqual([offer(t) for t in ("\n", "y\n", "n\n", None)], [True, True, False, False])
+        self.assertFalse(offer("\n", there=True))
+        self.assertFalse(offer("\n", shown=False))  # the output goes to a file
+        with patch.object(setup, "ROOT", self.root):
+            for folder, (_, _, files) in setup.HUB.items():
+                for name in files:
+                    self.assertFalse(setup.has_models())
+                    (self.root / folder / name).parent.mkdir(parents=True, exist_ok=True)
+                    (self.root / folder / name).touch()
+            self.assertTrue(setup.has_models())
 
     def test_the_models_can_be_downloaded_from_the_command_line(self):
         code = ("import zytto.cli, zytto.detectors, zytto.setup as setup\n"
@@ -143,7 +188,7 @@ class SetupTests(unittest.TestCase):
                 "    from huggingface_hub import constants\n"
                 "    raise SystemExit(3 if constants.HF_HUB_OFFLINE else 0)\n"
                 "setup.install = install\n"
-                "setup.download_models()")
+                "setup.download(True)")
         with tempfile.TemporaryDirectory() as home:
             done = subprocess.run([sys.executable, "-c", code], env={**os.environ, "XDG_DATA_HOME": home, "LOCALAPPDATA": home}, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)

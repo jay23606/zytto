@@ -106,11 +106,11 @@ class Claude(Adapter):
         main = home / ".claude.json" if env.get("CLAUDE_CONFIG_DIR") else Path.home() / ".claude.json"
         data, above = read(main), [folder, *folder.parents]
         projects = data.get("projects") if isinstance(data.get("projects"), dict) else {}
-        found = from_entries(data.get("mcpServers"), main)
+        found = from_entries(data.get("mcpServers"))
         for place in above:
             own = projects.get(str(place)) or projects.get(place.as_posix())
-            found += from_entries(own.get("mcpServers") if isinstance(own, dict) else None, f"{main} ({place})")
-            found += from_entries(read(place / ".mcp.json").get("mcpServers"), place / ".mcp.json")
+            found += from_entries(own.get("mcpServers") if isinstance(own, dict) else None)
+            found += from_entries(read(place / ".mcp.json").get("mcpServers"))
         plugins = read(home / "plugins/installed_plugins.json").get("plugins")
         enabled = read(home / "settings.json").get("enabledPlugins")
         for name, installed in plugins.items() if isinstance(plugins, dict) else ():
@@ -120,13 +120,13 @@ class Claude(Adapter):
                 listed = read(path / ".claude-plugin/plugin.json").get("mcpServers")
                 file = read(path / (listed if isinstance(listed, str) else ".mcp.json"))
                 for entries in (listed, file.get("mcpServers", file)):
-                    found += from_entries(entries, name, gone, as_tool)  # not the path: it changes with every version
+                    found += from_entries(entries, gone, as_tool)
         given = [v for flag, v in zip(args, args[1:]) if flag == "--mcp-config"] + [a.partition("=")[2] for a in args if a.startswith("--mcp-config=")]
         for value in given:
             data_ = read(folder / value) if not value.lstrip().startswith("{") else _json(value)
-            found += from_entries(data_.get("mcpServers"), "--mcp-config")
+            found += from_entries(data_.get("mcpServers"))
         online = data.get("claudeAiMcpEverConnected")
-        found += [Server(name, "claude.ai", "claude.ai", unavailable="it runs at Anthropic, before anything is masked")
+        found += [Server(name, "claude.ai", unavailable="it runs at Anthropic, before anything is masked")
                   for name in (online if isinstance(online, list) else []) if isinstance(name, str)]
         return found
 

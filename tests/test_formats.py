@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import aiohttp
 from aiohttp import web
@@ -147,6 +148,19 @@ class GeminiTests(unittest.TestCase):
         for server, shown in (("computer-use-linux", NAME), ("elsewhere", tag)):
             args = {"ServerName": server, "ToolName": "find", "Arguments": {"text": tag}}
             self.assertEqual(AGY.tools.restore(e, "call_mcp_tool", args)["Arguments"]["text"], shown)
+
+    def test_the_name_of_a_tool_carries_nothing_private(self):
+        """It is sent to the server, so it is only restored if agy knows a server or tool of this name."""
+        e = engine(**{"Valtrini": "ORG", "valtrini_search": "WORD", "Blue-Harbor-42": "SECRET"})
+        org, tool, secret = e.anonymize_many([(x, False) for x in ("Valtrini", "valtrini_search", "Blue-Harbor-42")])
+        with tempfile.TemporaryDirectory() as home, patch.object(Path, "home", return_value=Path(home)), patch.object(AGY.tools, "servers", ("Valtrini",)):
+            folder = Path(home, ".gemini/antigravity-cli/mcp/Valtrini")
+            folder.mkdir(parents=True)
+            (folder / "valtrini_search.json").touch()
+            for given, shown in (((org, tool), ("Valtrini", "valtrini_search")), ((org, org), ("Valtrini", org)), ((org, f"x_{org}"), ("Valtrini", f"x_{org}")), ((org, secret), ("Valtrini", secret)), ((secret, tool), (secret, tool)), (("crm", "find"), ("crm", "find")), (("x" * 5000, tool), ("x" * 5000, tool))):
+                with self.subTest(shown=shown):
+                    args = AGY.tools.restore(e, "call_mcp_tool", {"ServerName": given[0], "ToolName": given[1], "Arguments": {}})
+                    self.assertEqual((args["ServerName"], args["ToolName"]), shown)
 
 
 class FormatTests(unittest.TestCase):

@@ -66,15 +66,34 @@ class AgyTools(Tools):
     def _fits(self, name):
         return [s for s in self.servers if len(name) > len(s) + 5 and plain(name).startswith(f"mcp_{plain(s)}_")]
 
+    @staticmethod
+    def _known(engine, name, names):
+        """The real name of a server or of its tool, but nothing else: whatever stands there is sent to the server."""
+        real = engine.restore(name)
+        return real if real in names else name
+
+    @staticmethod
+    def _tools(server):
+        """The tools of a server as agy lists them for the model, one file for each."""
+        return {p.stem for p in (Path.home() / ".gemini/antigravity-cli/mcp" / server).glob("*.json")}
+
+    def addressed(self, name, args):
+        """Not for mcp_server_tool, which can have a parameter of the same name."""
+        ours = isinstance(args, dict) and isinstance(args.get("ServerName"), str) and not self._fits(name)
+        return tuple(k for k in ("ServerName", "ToolName") if isinstance(args.get(k), str)) if ours else ()
+
     def source(self, name, args):
-        if isinstance(args, dict) and isinstance(args.get("ServerName"), str):
+        if self.addressed(name, args):
             return args["ServerName"], args.get("ToolName", name)
         fits = self._fits(name)
         return (fits[0], name[len(fits[0]) + 5:]) if len(fits) == 1 else (None, name)
 
     def restore(self, engine, name, args):
-        if isinstance(args, dict) and isinstance(args.get("ServerName"), str):
-            real = {k: engine.restore(args[k]) if isinstance(args[k], str) else args[k] for k in ("ServerName", "ToolName") if k in args}
+        if self.addressed(name, args):
+            server = self._known(engine, args["ServerName"], self.servers)
+            real = {"ServerName": server}
+            if isinstance(args.get("ToolName"), str):
+                real["ToolName"] = self._known(engine, args["ToolName"], self._tools(server) if server in self.servers else ())
             server, tool = self.source(name, real)
             inside = isinstance(args.get("Arguments"), dict)
             if plain(server) in self.off:  # nothing real goes into a call that fails
@@ -160,7 +179,7 @@ class Agy(Adapter):
         home = Path.home() / ".gemini"
         paths = [home / "config/mcp_config.json", *(p / ".agents/mcp_config.json" for p in [folder, *folder.parents])]
         paths += [p for path in paths for p in sorted(path.parent.glob("plugins/*/mcp_config.json"))]
-        found = [s for path in paths for s in from_entries(read(path).get("mcpServers"), path)]
+        found = [s for path in paths for s in from_entries(read(path).get("mcpServers"))]
         self.format.tools.servers = tuple({s.name for s in found if not s.unavailable})
         return found
 

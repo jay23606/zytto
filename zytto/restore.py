@@ -20,9 +20,9 @@ _HANDLE = PATTERNS.regex("(?i){handle_field}$")
 
 
 def server_of(tool: str) -> str | None:
-    """The MCP server of mcp__server__tool."""
+    """The MCP server of mcp__server__tool. None for mcp__a__b__c: it could be the tool of a server called a__b, which must not get what belongs to a."""
     parts = tool.split("__")
-    return parts[1] if len(parts) >= 3 and parts[0] == "mcp" else None
+    return parts[1] if len(parts) == 3 and parts[0] == "mcp" else None
 
 
 _REMOTE = re.compile(r"""(\bisolation["']?\s*:\s*)(["'`])remote\2""")
@@ -47,8 +47,7 @@ def restore_input(engine: Engine, tool: str, original, declared: str | None = No
     with engine.lock:
         labels = visible_labels(tool, original, engine.by_tag)
         own = frozenset(engine.given_by.get(server_of(tool) or "", ()))
-        # mcp__a__b__c could be the tool of a server called a__b, so it gets nothing that the user typed.
-        typed = frozenset(engine.typed_tags) if tool.count("__") == 2 and plain(server_of(tool) or "") in engine.receives else frozenset()
+        typed = frozenset(engine.typed_tags) if plain(server_of(tool) or "") in engine.receives else frozenset()
     typing = _may_type(engine, tool, original, own)
 
     def walk(value, key=None, path=(), word=None):

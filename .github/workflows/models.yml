@@ -1,20 +1,26 @@
-# The real models and the real clients with an invented provider. Slow, so only for releases and on request.
+# The real models and the real clients with an invented provider. Tests runs it on Linux before every release, the other systems follow after it.
 name: Models
 on:
+  workflow_call:
+    inputs:
+      only:
+        description: The one system to test, without the rest
+        type: string
+        required: true
   workflow_dispatch:
   push:
     tags: ["v*"]
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: models-${{ inputs.only }}-${{ github.event_name }}-${{ github.ref }}  # not github.workflow: that is the one that calls, which would cancel itself
   cancel-in-progress: true
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-26, windows-2025, windows-11-arm]
+        os: ${{ fromJSON(inputs.only && format('["{0}"]', inputs.only) || '["ubuntu-24.04", "macos-26", "windows-2025", "windows-11-arm"]') }}
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -29,7 +35,7 @@ jobs:
       - uses: ./.github/actions/documents
       - run: npm install --global @anthropic-ai/claude-code@2.1.357 @openai/codex@0.180.0
       - run: uv sync --locked --python 3.12
-      - run: uv run --no-sync zytto setup
+      - run: uv run --no-sync zytto setup --models
       - name: Antigravity CLI, Linux and macOS
         if: runner.os != 'Windows'
         run: |
@@ -78,6 +84,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run --no-sync python -m bench.requests
   results:
+    if: ${{ !inputs.only }}
     name: published results
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -89,10 +96,11 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
       - uses: ./.github/actions/documents
       - run: uv sync --locked --python 3.12 --group bench
-      - run: uv run --no-sync zytto setup
+      - run: uv run --no-sync zytto setup --models
       - run: uv run --no-sync python -m bench.report --print --version "$GITHUB_REF_NAME" | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash  # fails if the first command does
   installer:
+    if: ${{ !inputs.only }}
     strategy:
       fail-fast: false
       matrix:

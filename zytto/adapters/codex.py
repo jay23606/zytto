@@ -37,7 +37,8 @@ OFF = ("apps", "plugins", "remote_plugin", "statsig_gates", "image_generation", 
        "system_proxy_fallback", "respect_system_proxy")  # another way out where DEAD is meant to close it
 # Settings that decide where data goes. Nobody may change them for a masked session.
 FIXED = {"model_provider", "model_providers", "openai_base_url", "chatgpt_base_url", "model_catalog_json", "features", "otel", "analytics", "web_search", "notify",
-         "experimental_thread_store", "experimental_realtime_ws_base_url", "oss_provider", "profile", "profiles", "shell_environment_policy", "hooks", "feedback"}
+         "experimental_thread_store", "experimental_realtime_ws_base_url", "oss_provider", "profile", "profiles", "shell_environment_policy", "hooks", "feedback",
+         "mcp_servers"}  # the user ticks a server for the address in the settings file
 FORBIDDEN = {"--cloud", "--env", "--remote", "--remote-auth-token-env", "--oss", "--local-provider", "--search", "--web-search", "--profile", "-p", "--enable", "--disable"}
 OUTSIDE = {"cloud", "cloud-tasks", "remote-control", "app-server", "exec-server", "mcp-server", "app", "agents", "queue", "tcp-tunnel", "debug app-server"}  # they go around the proxy or outlive it
 ALONE = {"login", "logout", "update", "doctor", "plugin", "mcp", "features", "completion"}
@@ -169,7 +170,7 @@ class Codex(Adapter):
         folder = folder / _cd(args)
         home = Path(env.get("CODEX_HOME") or Path.home() / ".codex")
         paths = [home / "config.toml", *(p / ".codex/config.toml" for p in [folder, *folder.parents])]
-        return [s for path in dict.fromkeys(paths) for s in from_entries(read(path, tomllib.loads).get("mcp_servers"), path)]
+        return [s for path in dict.fromkeys(paths) for s in from_entries(read(path, tomllib.loads).get("mcp_servers"))]
 
     def command(self, binary, args, url, folder, servers=()):
         if WINDOWS and not binary.lower().endswith(".exe"):

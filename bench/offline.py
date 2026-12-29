@@ -344,14 +344,14 @@ def main():
             _winapi.CreateJunction(str(MODELS), str(models))
         else:
             models.symlink_to(MODELS)
-        # The end of a file name is one of the few things that Zytto still asks about.
-        (folder / "nota.txt").write_text(NOTE + ("\nVedi Bilancio_Ferretti.pdf\n" if review else ""), encoding="utf-8")
+        # A name that is a word too, such as Leone or Gemma, is one of the few things that Zytto still asks about.
+        (folder / "nota.txt").write_text(NOTE + ("\nLeone_offerta.pdf e un leone\nGemma vende una gemma\n" if review else ""), encoding="utf-8")
         shutil.copy(HERE / "pdf/text.pdf", folder)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "ANTHROPIC", "GEMINI", "AGY", "CODEX", "OPENAI"))}
         env |= {"ZYTTO_NO_UPDATE_CHECK": "1", "XDG_DATA_HOME": str(state), "PYTHONPATH": str(HERE.parent)}
         name, *args = prepare(client, home, env, folder if screen else None)
         try:
-            command = [sys.executable, "-c", LAUNCH, url, name, *([] if review else ["--no-review"]), *args]
+            command = [sys.executable, "-c", LAUNCH, url, name, *([] if review else ["--no-review"]), *(["--zytto-ai"] if screen else []), *args]  # on a screen a menu would wait for an answer
             if screen:
                 r = subprocess.CompletedProcess(command, 0, on_screen(command, folder, env | {"TERM": "xterm-256color"}), "")
             else:
