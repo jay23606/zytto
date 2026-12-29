@@ -29,6 +29,8 @@ zytto setup [--documents | --no-documents | --ocr-only]
 zytto mail         Set up your mail for the clients: only for reading, and anonymized.
 zytto mcp          Choose the MCP servers to use. All are on and anonymized until you untick them.
 zytto config       Choose what --zytto-code hides, such as dates, and which files with rules and words it uses.
+zytto hide [WORD ...]  Always hide these words, in every mode, such as a client called Bluebird. Without a word it asks for them.
+                   --list: see and remove them
 zytto update       Install the newest version. Sessions only tell you when there is one (ZYTTO_NO_UPDATE_CHECK=1 turns that off).
 zytto forget [--all]: remove one saved decision interactively or reset all decisions
 zytto clear [--yes]  Delete everything saved on this computer: key, choices, scan history, cache, logs and leftover
@@ -101,6 +103,12 @@ def _forget(args: list[str]) -> int:
         return scan.forget(args)
 
 
+def _hide(args: list[str]) -> int:
+    from . import hide
+    with running(STATE):
+        return hide.main(args)
+
+
 def _scan(args: list[str]) -> int:
     from . import scan
     with running(STATE):
@@ -118,6 +126,7 @@ COMMANDS = {
     "check": lambda args: import_module(".leaks", __package__).main(args),
     "watch": lambda args: import_module(".watch", __package__).main(args),
     "clear": lambda args: import_module(".clear", __package__).main(args),
+    "hide": _hide,
     "forget": _forget,
     "scan": _scan,
     "pick": lambda args: import_module(".scan", __package__).answer_window(Path(args[0])),  # the review window
@@ -292,7 +301,7 @@ def main() -> int:
         print(__doc__)
         return 0 if args else 2
     name, *rest = args
-    if rest in (["--help"], ["-h"]) and (name in adapters.names() or name in COMMANDS and name not in ("watch", "check", "mail", "mcp", "config")):  # it has a text of its own
+    if rest in (["--help"], ["-h"]) and (name in adapters.names() or name in COMMANDS and name not in ("watch", "check", "mail", "mcp", "config", "hide")):  # it has a text of its own
         print(__doc__)
         return 0
     if name == "check" and options:

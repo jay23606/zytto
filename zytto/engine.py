@@ -208,6 +208,9 @@ def expanded_choices(values: dict[str, str]) -> dict[str, str]:
         words = value.split()
         if len(words) < 2:
             continue
+        if label != "SECRET" and all(w.isalnum() for w in words) and any(map(str.isalpha, value)) and len(value) > 4:  # the same name in code: GreenValley, green_valley, green-valley
+            for between in ("", "_", "-"):
+                expanded.setdefault(between.join(words), label)
         last = words[-1]
         if label in ("PERSON", "FULLNAME") and re.fullmatch(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*", last) and len(last) >= 3:
             expanded.setdefault(last, "PERSON")

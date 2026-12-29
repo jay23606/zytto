@@ -76,7 +76,7 @@ Then work as usual. Zytto remembers your choice for each folder.
 | Time for a new file of 10,000 characters | 0.04 s | 4.69 s | 4.91 s |
 <!-- /code results -->
 
-Tested on invented data.
+Tested on invented data. **A client whose name is an ordinary word? Add it with `zytto hide`, and every mode hides it from then on.**
 
 ## Flags
 
@@ -107,6 +107,7 @@ Scripts and calls such as `claude -p` never see the menu. Without a flag they us
 
 | Command | What it does |
 |---|---|
+| `zytto hide` | Words that are always hidden, in every mode, such as a client called Bluebird. `--list` shows and removes them |
 | `zytto mail` | Lets the AI search and read your mail, anonymized. It cannot send or delete |
 | `zytto mcp` | Shows your MCP servers. Untick those you don't want to use |
 | `zytto config` | Code: chooses what is hidden, such as dates, and which word lists are used |
