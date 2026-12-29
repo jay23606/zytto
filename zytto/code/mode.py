@@ -84,7 +84,7 @@ class Mode:
     def aliases(self, text: str, spans: list[Span]):
         """The name of a company in identifiers too: GreenFieldClient, green_field. Not one word alone, which can be a type or a state."""
         for span in spans:
-            if span.label == "ORG" and span.source == "rules":
+            if span.label == "ORG":
                 word = text[span.start:span.end]
                 if len(word) <= 100 and re.fullmatch(r"[^\W\d_]+(?:[ -][^\W\d_]+)+", word):
                     yield word
@@ -115,6 +115,10 @@ class Mode:
         names = [s for s in (*known, *found, *unknown) if s.label in self.names or s.label == "WORD" and text[s.start].isupper()]
         view = without(without(without(view, unknown), names, NAME), long, NUMBER)
         return _fused([*known, *found, *long, *unknown, *broken, *self.rows.hidden([row for step in self.in_rows for row in step(view)])])
+
+    def with_models(self, text: str, known: list[Span], tags, hidden=frozenset()) -> list[Span]:
+        """For --zytto-max. What the models find can end in the middle of a date or a number: so also all that is hidden without them."""
+        return _fused([*known, *self.spans(text, known, tags, hidden), *self.spans(text, [], tags, hidden)])
 
     def without_typos(self, text: str, own: str, engine) -> str:
         """A message with small mistakes of the user corrected, see typos.py. own: the part that the user typed. A long one is a pasted text.
@@ -188,11 +192,11 @@ class Mode:
         return list(left)
 
 
-def load() -> Mode:
-    """With what the user chose in zytto config."""
+def load(everything: bool = False) -> Mode:
+    """With what the user chose in zytto config. everything: hide all that can be chosen, such as dates."""
     hide, off = config.load()
     found = rules.load(off)
     words_ = dictionary.load(off)
     spoken = {dictionary.ALWAYS: words_.common, **words_.languages}
-    return Mode(found, words_, hide & found.choices.keys(), typos.Typos(used(typos.files(), off), {name: w.all - w.names for name, w in spoken.items()},
+    return Mode(found, words_, set(found.choices) if everything else hide & found.choices.keys(), typos.Typos(used(typos.files(), off), {name: w.all - w.names for name, w in spoken.items()},
                                                                       frozenset().union(*(words for f in dictionary.files() for words in (f.plain, f.names))), words_.whitelist.all))

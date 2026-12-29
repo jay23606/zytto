@@ -76,6 +76,8 @@ class Claude(Adapter):
     waiting = {"API_TIMEOUT_MS": "3600000"}
     helper = "x-claude-code-agent-id"
     for_user = ("--scope", "user")
+    once = frozenset({"-p", "--print", "-h", "--help", "-v", "--version", "auth", "doctor", "install", "mcp", "plugin", "plugins", "setup-token", "update", "upgrade"})
+    valued = frozenset(WITH_VALUE | WITH_VALUES)
     question = ("-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence")
 
     def check(self, args, env, options):

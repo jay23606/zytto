@@ -8,15 +8,16 @@ import unicodedata
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from bench.compare import HARD
 from bench.code import built_in
 from bench.through import agy_request, anonymize_request
-from zytto.code import config, dictionary, files, mode, rules, typos
+from zytto.code import config, dictionary, files, menu, mode, rules, typos
 from zytto.engine import Engine
 from zytto.policy import PLACEHOLDER
 from zytto.restore import restore_input
+from zytto.spans import Span
 
 FOLDER = Path(mode.__file__).parent
 
@@ -436,6 +437,75 @@ class Languages(unittest.TestCase):
         self.assertEqual([base.readable(w) for w in ("Grant", "Rose", "rose", "ACME", "Jenkins", "jenkins", "x", "other")], [True, False, True, True, False, True, True, False])
 
 
+class Menu(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.state = Path(folder.name)
+
+    def choose(self, folder, code=0, picked=None):
+        """What is chosen, and what was under the cursor."""
+        def fzf(command, **kw):
+            self.first = next(int(a[-2]) for a in command if a.startswith("--bind=start"))
+            return Mock(returncode=code, stdout=f"{picked}\t...".encode())
+        with patch.object(menu.subprocess, "run", fzf), patch("zytto.scan.FZF", Path(sys.executable)):
+            return menu.choose(self.state / folder, self.state), self.first
+
+    def test_the_last_choice_counts_only_in_its_folder(self):
+        self.assertEqual(self.choose("coding", picked="--zytto-code"), ("--zytto-code", 1))
+        self.assertEqual(self.choose("coding", 130), (None, 2))  # Esc starts nothing, and changes nothing
+        self.assertEqual(self.choose("contracts", picked="--zytto-ai"), ("--zytto-ai", 1))
+        self.assertEqual(self.choose("coding", picked="--zytto-ai"), ("--zytto-ai", 2))
+        self.assertEqual(self.choose("coding", 130)[1], 1)
+        self.assertNotIn("coding", (self.state / "modes.json").read_text())  # it may be called like a client
+
+    def test_a_damaged_file_and_a_menu_that_fails(self):
+        for text in ("{", "[]", '{"a": 3}'):
+            (self.state / "modes.json").write_text(text)
+            self.assertEqual(self.choose("coding", picked="--zytto-code"), ("--zytto-code", 1))
+        with patch.object(Path, "write_text", side_effect=PermissionError):  # a full disk is no reason not to start
+            self.assertEqual(self.choose("coding", picked="--zytto-code")[0], "--zytto-code")
+        for code, picked in ((2, ""), (0, ""), (0, "--other")):
+            with self.assertRaisesRegex(SystemExit, "--zytto-ai, --zytto-code"):
+                self.choose("coding", code, picked)
+
+    def test_an_option_or_nobody_at_the_keyboard_needs_no_menu(self):
+        from zytto import adapters, cli
+        def started(*argv, tty=True):
+            with patch.object(cli, "STATE", self.state), patch.object(cli, "session", lambda a, b, rest, options, *_: self.options.append(options) or 0), patch.object(cli, "program"), \
+                    patch.object(cli.system, "window_problem", return_value=None), patch.object(menu, "choose", return_value=self.answer) as asked, patch.object(cli.sys, "argv", ["zytto", *argv]), \
+                    patch("sys.stdin.isatty", return_value=tty), patch("sys.stdout.isatty", return_value=True), patch("sys.stderr.isatty", return_value=True), patch.object(adapters.Adapter, "check"), \
+                    patch.object(adapters.load(argv[0]).__class__, "check"), patch.object(cli, "say"):
+                return cli.main(), asked.called
+        self.options, self.answer = [], "--zytto-code"
+        for name in adapters.names():
+            self.assertEqual(started(name), (0, True))
+            self.assertEqual(self.options.pop(), {"--zytto-code"})
+            self.assertEqual(started(name, tty=False), (0, False))
+            self.assertEqual(self.options.pop(), set())
+        for argv in (["claude", "-p", "hi"], ["claude", "mcp", "list"], ["codex", "exec", "hi"], ["agy", "--print=hi"], ["claude", "--zytto-code"], ["claude", "--zytto-ai"], ["claude", "--zytto-max"], ["claude", "--zytto-strict"], ["claude", "--zytto-images"], ["claude", "--zytto-scan"], ["codex", "-m", "o9", "exec", "hi"]):
+            with self.subTest(argv):
+                self.assertEqual(started(*argv), (0, False))
+        for argv in (["claude", "--model", "doctor"], ["claude", "fix the update"], ["codex", "-m", "review"], ["agy", "--agent", "models"], ["claude", "--continue"]):  # a value is no command
+            with self.subTest(argv):
+                self.assertEqual(started(*argv), (0, True))
+        self.assertEqual([adapters.load("codex").folder(a) for a in ([], ["-C", "/x"], ["--cd=/x"])], [Path.cwd(), *[Path.cwd() / "/x"] * 2])
+        self.options, self.answer = [], None
+        self.assertEqual((started("claude"), self.options), ((1, True), []))  # Esc
+
+    def test_the_numbers_are_those_of_the_readme(self):
+        """After bench.code --write the menu may need new ones."""
+        table = (FOLDER.parent.parent / "README.md").read_text(encoding="utf-8")
+        def row(name):
+            return [f"{float(x):.0f}%" for x in re.search(rf"^\| {name} \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|$", table, re.M).groups()]
+        (code, _, most), (code_docs, ai_docs, most_docs) = row("Names of clients in source code"), row("Private data in documents")
+        self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-ai"]), [ai_docs])
+        self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-code"]), [code, code_docs])
+        self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-max"]), [most_docs, most])
+        self.assertTrue(all(float(x) < 75 for x in re.search(r"^\| The same if .* \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|$", table, re.M).groups()))
+        self.assertLess(max(len(line) for text in (*menu.MODES.values(), menu.HEADER) for line in text.split("\n")), 74)  # a small terminal
+
+
 class Config(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -536,6 +606,65 @@ class BothModes(unittest.TestCase):
             for option in ("--zytto-strict", "--zytto-images"):
                 with self.subTest(name=name, option=option), self.assertRaises(SystemExit):
                     cli.check_options({"--zytto-code", option}, adapters.load(name))
+
+    def test_both_together(self):
+        """--zytto-max: what the AI finds, what no dictionary has, and every date."""
+        class Models:
+            def detect(self, text):
+                return [Span(m.start(), m.end(), label, "gliner", .9) for v, label in (("Oak Harbor Partners", "ORG"), ("Rose Banks", "PERSON"), ("Reading", "CITY")) for m in re.finditer(v, text)]
+        def both():
+            e = Engine([Models()], b"k" * 32)
+            e.code, e.strict = built_in(frozenset(["dates"])), True
+            return e
+        text = "Rose Banks of Oak Harbor Partners met Ferretto in Reading on 12 March 2031, order 4821"
+        for role in ("prompt", "file"):
+            e = both()
+            content = text if role == "prompt" else [{"type": "tool_result", "tool_use_id": "a", "content": text}]
+            out = anonymize_request({"system": "You are in /srv/project. Today is 2031-03-12.", "messages": [{"role": "user", "content": content}]}, e)
+            got = out["messages"][0]["content"]
+            got = got if isinstance(got, str) else got[0]["content"] if isinstance(got[0]["content"], str) else got[0]["content"][0]["text"]
+            with self.subTest(role):
+                self.assertEqual(e.restore(got), text)
+                self.assertNotRegex(got, "Rose|Banks|Oak|Harbor|Ferretto|March|2031" + ("|Reading" if role == "file" else ""))
+                self.assertIn("order 4821", got)
+                self.assertIn("2031-03-12", json.dumps(out["system"]))  # the client may still say what day it is
+                code = "class OakHarborPartnersClient: oak_harbor_partners = 1"  # learned from the text, for the rest of the session
+                self.assertNotRegex(sent(code, e), "(?i)oak|harbor")
+
+    def test_together_they_hide_what_each_hides_alone(self):
+        """A finding of the AI can end in the middle of a date or a number."""
+        which = built_in(frozenset(["dates"]))
+        for text in ("visit on 14/02/2031 with Ferretto", "IBAN IT60X0542811101000000123456, order 4821567", "api_prod_7WaR4pKmXj and m.bellandi@example.com", "/home/ferretto/oak_harbor/getFerrettoInvoice.py"):
+            alone = {i for s in which.spans(text, [], {}) for i in range(s.start, s.end)}
+            for start in range(0, len(text) - 6, 3):
+                for label in ("PERSON", "SECRET"):
+                    found = Span(start, start + 6, label, "gliner", .9)
+                    out = sorted(which.with_models(text, [found], {}), key=lambda s: s.start)
+                    with self.subTest(text[start:start + 6], label=label):
+                        self.assertLessEqual(alone | set(range(start, start + 6)), {i for s in out for i in range(s.start, s.end)})
+                        self.assertTrue(all(a.end <= b.start for a, b in zip(out, out[1:])))
+
+    def test_max_hides_names_of_files_in_the_instructions_too(self):
+        e = Engine([Mock(spec=["detect"])], b"k" * 32)
+        e.code, text = built_in(), "Files: Ferretto_Visentin.pdf"
+        self.assertEqual({(s.start, s.end) for s in engine().in_file_names(text)} - {(s.start, s.end) for s in e.in_file_names(text)}, set())
+        self.assertTrue(engine().in_file_names(text))
+
+    def test_max_hides_whole_paths_like_the_normal_mode(self):
+        e = Engine([Mock(spec=["detect"], detect=lambda text: [])], b"k" * 32)
+        e.code = built_in()
+        self.assertNotIn("bluebird", sent("open /srv/bluebird/report/summary.txt", e))
+        self.assertIn("bluebird", sent("open /srv/bluebird/report/summary.txt"))  # each word of a path is judged alone there
+
+    def test_a_session_with_both(self):
+        from zytto import cli
+        e = Engine([Mock()], b"k" * 32)
+        with patch.object(cli, "say"), patch("zytto.scan.load", return_value={"hide": {}, "skip": []}), patch.object(e, "anonymize_many"), patch("zytto.scan.asker", side_effect=AssertionError):
+            self.assertTrue(cli.prepare(e, b"", {"--zytto-max"}, [], {}))
+        self.assertEqual((e.strict, "dates" in e.code.hide), (True, True))
+        for wrong in ({"--zytto-ai"}, {"--zytto-code"}, {"--zytto-strict"}, {"--zytto-images"}):
+            with self.subTest(wrong), self.assertRaises(SystemExit):
+                cli.check_options({"--zytto-max", "--no-review"} | wrong, Mock())
 
     def test_an_instruction_that_comes_back_in_the_conversation(self):
         e = engine()

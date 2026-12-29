@@ -282,9 +282,9 @@ def mask_typed(text, engine):
 _DATE = PATTERNS.regex(r"(?i)(?<!\d)(?:{year}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})|(?:\d{1,2}\s+)?{month_name}\s+(?:\d{1,2},?\s+)?\d{4})(?!\d)")
 
 
-def strict_spans(text, models):
+def strict_spans(text, models, date='ID'):
     for m in _DATE.finditer(text):
-        yield Span(m.start(), m.end(), 'ID', 'rules')
+        yield Span(m.start(), m.end(), date, 'rules')
     for s in models:
         if s.label in ('CITY', 'PROVINCE', 'ZIPCODE', 'ORG', 'FULLNAME', 'PERSON'):
             label = {'ORG':'ORG', 'PERSON':'PERSON', 'FULLNAME':'PERSON'}.get(s.label, 'ADDRESS')

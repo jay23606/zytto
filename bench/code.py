@@ -1,6 +1,6 @@
-"""How well does --zytto-code do on the public documents of bench.report, next to the normal mode?
+"""How well does --zytto-code do on the public documents of bench.report, next to the normal mode and --zytto-max?
 
-    uv run --group bench python -m bench.code [--count 60] [--normal]        --normal also measures the normal mode, which is slow
+    uv run --group bench python -m bench.code [--count 60] [--normal]        --normal also measures the other two, which is slow
     uv run --group bench python -m bench.code --normal --write                writes the table of README.md
 
 hidden: every letter and digit of a private value is hidden. readable: none is. In between, a part of it can be read.
@@ -30,9 +30,9 @@ def built_in(hide=frozenset()) -> mode.Mode:
     return mode.Mode(rules.combine(ours(rules.files())), dictionary.Dictionary(ours(dictionary.files())), hide)
 
 
-def engine_for(which: mode.Mode | None, shared: Engine | None = None) -> Engine:
+def engine_for(which: mode.Mode | None, shared: Engine | None = None, strict: bool = False) -> Engine:
     engine = sessions.fresh(shared) if shared else Engine([], b"x" * 32)
-    engine.code = which
+    engine.code, engine.strict = which, strict
     return engine
 
 
@@ -40,7 +40,7 @@ def private(doc):
     """(start, end, kind) of what must be hidden, as bench.public counts it."""
     text = doc["text"]
     for start, end, label in doc["spans"]:
-        kind = public.KIND.get(label)
+        kind = public.KIND.get(label) or ("dates" if label in ("date", "date_time") else None)
         if kind == "addresses" and "," in text[start:end]:
             end = text.index(",", start)
         if kind == "names" and (title := public.TITLE.match(text, start, end)):
@@ -49,10 +49,10 @@ def private(doc):
             yield start, end, kind
 
 
-def measure(docs, which, shared=None) -> dict:
+def measure(docs, *how) -> dict:
     out = {"values": [], "words": 0, "lost": Counter(), "seconds": 0.0, "characters": 0, "not sent": 0}
     for doc in docs:
-        text, engine = doc["text"], engine_for(which, shared)
+        text, engine = doc["text"], engine_for(*how)
         began = time.perf_counter()
         try:
             mask = public.covered(len(text), public.sent_spans(text, engine))
@@ -100,42 +100,45 @@ def with_names(count: int, seed: int = 11):
             yield ORDINARY, *plant(text, second, r.choice(ordinary))
 
 
-def in_code(files, which, shared=None) -> dict[str, float]:
+def in_code(files, *how) -> dict[str, float]:
     """kind -> share of the places of the name where all of it is hidden"""
     places = {}
     for kind, text, spots in files:
         try:
-            mask = public.covered(len(text), public.sent_spans(text, engine_for(which, shared)))
+            mask = public.covered(len(text), public.sent_spans(text, engine_for(*how)))
         except (public.Blocked, public.ResidualData):
             continue
         places.setdefault(kind, []).extend(all(mask[a:b]) for a, b in spots)
     return {kind: 100 * sum(found) / len(found) for kind, found in places.items()}
 
 
-def in_projects(count: int, which, shared=None) -> float:
+def in_projects(count: int, *how) -> float:
     """Share of the private values that are hidden in SQL, .env, JSON, CSV, YAML, logs, diffs and tests, in whole sessions."""
-    values = sessions.run(engine_for(which, shared), count, 21, ("claude",))["values"]  # the code mode knows no other client
+    values = sessions.run(engine_for(*how), count, 21, ("claude",))["values"]  # the code mode knows no other client
     found = [v["hidden"] for v in values if v["where"] not in PROSE]
     return 100 * sum(found) / len(found)
 
 
 def summed(found: list[dict]) -> dict:
     """What measure() says about several sets, as shares of 100."""
-    values = [v for f in found for v in f["values"]]
-    return {"documents": 100 * sum(v[1] == "hidden" for v in values) / len(values) if values else None, "lost": 100 * sum(f["lost"].total() for f in found) / sum(f["words"] for f in found),
+    def hidden(dates):
+        values = [v[1] == "hidden" for f in found for v in f["values"] if (v[0] == "dates") == dates]
+        return 100 * sum(values) / len(values) if values else None
+    return {"documents": hidden(False), "dates": hidden(True), "lost": 100 * sum(f["lost"].total() for f in found) / sum(f["words"] for f in found),
             "seconds": 1e4 * sum(f["seconds"] for f in found) / sum(f["characters"] for f in found)}
 
 
-def table(code: dict, normal: dict | None) -> str:
-    """For README.md. code and normal: what the two modes reached."""
+def table(reached: dict[str, dict]) -> str:
+    """For README.md. reached: mode -> what it reached."""
     rows = [("Private data in project files: SQL, .env, JSON, CSV, YAML, logs, diffs", "projects", "{:.1f}%"), ("Names of clients in source code", UNKNOWN, "{:.1f}%"), ("The same if the name is an ordinary word, such as Bluebird", ORDINARY, "{:.1f}%"), ("Private data in documents", "documents", "{:.1f}%"),
+            ("Dates in documents. Code: only if ticked in `zytto config`", "dates", "{:.1f}%"),
             ("Harmless words of code hidden by mistake", "lost", "{:.1f}%"), ("Time for a new file of 10,000 characters", "seconds", "{:.2f} s")]
-    lines = ["| Hidden by itself | `--zytto-code` | Normal mode |", "|---|---|---|"]
-    return "\n".join(lines + [f"| {name} | {form.format(code[key])} | {form.format(normal[key]) if normal else '-'} |" for name, key, form in rows])
+    lines = ["| Hidden by itself | " + " | ".join(reached) + " |", "|---" * (len(reached) + 1) + "|"]
+    return "\n".join(lines + [f"| {name} | " + " | ".join(form.format(one[key]) for one in reached.values()) + " |" for name, key, form in rows])
 
 
 def line(name, found) -> str:
-    values = found["values"]
+    values = [v for v in found["values"] if v[0] != "dates"]
     share = lambda kind: f"{100 * sum(v[1] == kind for v in values) / len(values):5.1f}%" if values else "     -"
     return (f"{name:34}{len(values):>7}{share('hidden'):>9}{share('part'):>9}{share('readable'):>9}{100 * found['lost'].total() / max(found['words'], 1):>8.1f}%"
             f"{1e6 * found['seconds'] / found['characters']:>11.1f}" + (f"   {found['not sent']} not sent" if found["not sent"] else ""))
@@ -152,23 +155,25 @@ def main() -> None:
     args = parser.parse_args()
     sets = {name: public.with_private_data(report.download(name), args.count) for name in report.SETS}
     sets[CLEAN] = [{"text": text, "spans": []} for _, text in sessions.clean(report.CODE, 7, 30, report.PACKAGES)]
-    modes = {"code": (built_in(frozenset(["dates"])), None)}
+    with_dates = built_in(frozenset(["dates"]))
+    modes = {"Code": (with_dates, None)}
     if args.normal:
         from zytto.detectors import Gliner, Rizzo
-        modes["normal"] = None, Engine([Rizzo(), Gliner()], b"x" * 32)
+        shared = Engine([Rizzo(), Gliner()], b"x" * 32)
+        modes |= {"Documents (AI)": (None, shared), "Max": (with_dates, shared, True)}
     files, reached = list(with_names(args.files)), {}
     print(f"{'':34}{'values':>7}{'hidden':>9}{'part':>9}{'readable':>9}{'lost':>9}{'s per M':>11}")
     for mode_name, how in modes.items():
         found = {name: measure(docs, *how) for name, docs in sets.items()}
         for name, one in found.items():
-            print(line(f"{mode_name:7} {name}", one), flush=True)
+            print(line(f"{mode_name[:7]:7} {name}", one), flush=True)
             for seen in ("readable", "part") if args.show else ():
                 print("   ", seen, [(v, kind) for kind, x, v in one["values"] if x == seen][:args.show])
             if args.show:
                 print("    lost", one["lost"].most_common(args.show))
         documents, clean = summed([one for name, one in found.items() if name != CLEAN]), summed([found[CLEAN]])
-        reached[mode_name] = in_code(files, *how) | {"projects": in_projects(args.sessions, *how), "documents": documents["documents"], "lost": clean["lost"], "seconds": clean["seconds"]}
-    out = table(reached["code"], reached.get("normal"))
+        reached[mode_name] = in_code(files, *how) | {"projects": in_projects(args.sessions, *how), "documents": documents["documents"], "dates": documents["dates"], "lost": clean["lost"], "seconds": clean["seconds"]}
+    out = table(reached)
     print(f"\n{len(files) // 2} files with names\n\n{out}")
     if args.write:
         report.put(report.ROOT / "README.md", out, "code results")

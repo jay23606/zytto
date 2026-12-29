@@ -122,7 +122,11 @@ Does the AI need to see the picture, such as a design or a chart? `zytto claude 
 
 ### Source code without AI (alpha)
 
-`--zytto-code` is an experiment for work on source code, with Claude Code, Antigravity CLI and Codex CLI. It can change or disappear. It works the other way round, without AI: in the conversation only the words of its dictionaries and numbers of up to 6 digits stay readable.
+The Code mode, `--zytto-code`, is an experiment for work on source code, with Claude Code, Antigravity CLI and Codex CLI. It can change or disappear. It works the other way round, without AI: in the conversation only the words of its dictionaries and numbers of up to 6 digits stay readable.
+
+The menu at the start offers it next to Documents, the normal mode with AI, and Max. The cursor stands on what you chose last **in the same folder**, and on Documents in a new one, so that a contract is not opened in the mode of your last code project. There is no menu with `--zytto-ai`, `--zytto-code`, `--zytto-max`, `--zytto-strict`, `--zytto-images` or `--zytto-scan`, nor in scripts, pipes and calls such as `claude -p`: without an option these use Documents.
+
+**Max**, `--zytto-max`, also alpha, uses both together: it hides what the AI finds **and** every word that is in no dictionary, with all dates, places and partial names. It never asks, everything doubtful is hidden. A company that the AI finds in a text, such as Blue River, is then hidden as `blue_river` in code too. It is as slow as Documents, and more harmless words are hidden, so the AI understands less: it cannot tell which date comes first, for example. Numbers of up to 6 digits stay readable, and names made of normal words can still get through.
 
 - **What it is good at:** a name that no dictionary has, such as a client in `class FerrettoInvoice` or `/srv/ferretto`. The models of the normal mode often take such a name for code.
 - **Company names.** From a declaration like `"company": "Blue River"`, Zytto can also recognize `BlueRiver`, `blue_river` and `blue-river` in the session. A declaration needs a quoted name of two or more words with capitals. One ordinary word is hidden only in that place, because `"company": "String"` would otherwise hide every `string`. The rule is in `2-companies.toml`.
@@ -137,7 +141,7 @@ Does the AI need to see the picture, such as a design or a chart? `zytto claude 
 - **New identifier spellings.** When generating a path or code, the AI can ask a local file tool for `{{lower:NAME_1a2b3c4d}}`. Zytto converts the name before the tool runs. The other available conversions are `upper`, `snake`, `camel`, `pascal` and `kebab`. This works on individual name placeholders in file tools only. It does not evaluate expressions, run a shell command or change how external tools receive values.
 - **Typos.** In what you type, a word with a mistake becomes the usual word it is closest to: `puhs` is sent as `push`. Not in quotes, code or commands such as `git switch devel`, and files and logs are never changed. A name in small letters can be taken for a typo too, so write names with a capital letter. To switch it off, untick the lists called Typos in `zytto config`.
 - **Hidden numbers cannot be compared.** The AI sees numbers of up to 6 digits. It cannot tell which of two longer ones is larger.
-- **For mails, documents and customer data use the normal mode.** It finds more of them, as the table in the [README](README.md#experimental---zytto-code) shows.
+- **For mails, documents and customer data use Documents.** It finds more of them, as the table in the [README](README.md#how-much-each-mode-hides) shows.
 - Passwords, keys and user names are found by the same rules as in the normal mode.
 - `zytto config` lists every file with rules or words. All are on until you untick them. Without `0-numbers.toml` numbers are hidden from 3 digits, but then the AI cannot compare or sort them. Dates of the last ten years stay readable unless you tick them.
 - The files are plain text: [rules](zytto/code/patterns/README.md), [languages](zytto/code/languages/README.md) (English and Italian), [programming languages](zytto/code/programming/README.md) and [whitelists](zytto/code/whitelist/README.md).

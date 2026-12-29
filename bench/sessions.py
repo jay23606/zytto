@@ -411,6 +411,7 @@ def fresh(shared):
     """An engine that knows nothing yet, with the models that are already in memory."""
     engine = Engine([], b"x" * 32, shared.cache)
     engine.detectors, engine.pool, engine.code = shared.detectors, shared.pool, getattr(shared, "code", None)  # older versions have no other mode
+    engine.strict = shared.strict
     return engine
 
 

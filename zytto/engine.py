@@ -227,7 +227,7 @@ class Engine:
     def __init__(self, detectors, key: bytes, cache: SpanCache | None = None):
         self.detectors, self.key, self.cache = detectors, key, cache
         self.strict = False
-        self.code = None                      # --zytto-code: the Mode of code/mode.py, which decides in the conversation instead of models and rules
+        self.code = None                      # --zytto-code: the Mode of code/mode.py, which decides in the conversation instead of models and rules. With detectors, both do
         self.scan_lock = threading.Lock()    # one scan at a time; replies never wait for it
         self.lock = threading.RLock()        # guards the tables below, held only briefly
         self.pool = ThreadPoolExecutor(max(1, len(detectors)))
@@ -260,6 +260,11 @@ class Engine:
         self.scanned_chars = 0
         self._recent_models = {}
         self.name_score: dict[str, float] = {}  # word of a file name -> how much it looks like a name
+
+    @property
+    def words_only(self) -> bool:
+        """--zytto-code. With --zytto-max the models look too, and what the normal mode hides stays hidden."""
+        return bool(self.code) and not self.detectors
 
     # -- real -> placeholder ------------------------------------------------
     def tag_field(self, label: str, value: str) -> str:
@@ -482,8 +487,9 @@ class Engine:
 
     def in_file_names(self, text: str) -> list[Span]:
         """A name can be in small letters too. Outside of documents it must look more like one, or hero_banner.png would be hidden."""
-        if self.code:  # no model there
-            return self.code.in_file_names(text, self.shown)
+        by_words = self.code.in_file_names(text, self.shown) if self.code else []
+        if self.words_only:
+            return by_words
         found_words = {word.casefold(): word.capitalize() for word, _ in privacy.filename_words(text, True)}
         likely = {word.casefold() for found in (privacy.filename_words(text), privacy.filename_words(text, True, True)) for word, _ in found}
         new = [w for w in found_words if w not in self.shown and w not in self.name_score]
@@ -498,7 +504,7 @@ class Engine:
                 self.name_score[w] = score
                 if self.cache:
                     self.cache.put(f"word\0{w}", [Span(0, len(w), "REF", "file", score)])
-        return privacy.in_file_names(text, self.shown | {w for w in found_words if self.is_word(w) or w not in likely and self.name_score.get(w, WORD) < SMALL})
+        return by_words + privacy.in_file_names(text, self.shown | {w for w in found_words if self.is_word(w) or w not in likely and self.name_score.get(w, WORD) < SMALL})
 
     def is_word(self, word: str) -> bool:
         """An ordinary word and no name, as the model says about a word in a file name."""
@@ -550,18 +556,18 @@ class Engine:
                     found_by_models = self._models(text) if models else []
                     with self.lock:
                         known = set(self.by_tag)
-                    if text in said:  # there the Mode decides: what its files describe is hidden everywhere, the rest only there, see _replace
-                        spans = self.code.described(text, known)
-                        secrets_ += [v for s in spans if s.label == "SECRET" and _tells(v := text[s.start:s.end])]
-                        fresh[text] = (models, spans)
+                    described = self.code.described(text, known) if text in said else []  # hidden everywhere. The rest of what the Mode hides only there, see _replace
+                    if text in said and self.words_only:
+                        secrets_ += [v for s in described if s.label == "SECRET" and _tells(v := text[s.start:s.end])]
+                        fresh[text] = (models, described)
                         continue
                     by_rules = rules.detect(text)
                     spans = filter_spans(text, by_rules, found_by_models, known)
                     spans += privacy.also(text, spans)
                     spans += self.unsure(text, found_by_models, spans)
-                    spans += self.in_file_names(text)
+                    spans += self.in_file_names(text) + described
                     if self.strict and text in documents:
-                        spans.extend(privacy.strict_spans(text, found_by_models))
+                        spans.extend(privacy.strict_spans(text, found_by_models, "WHEN" if text in said else "ID"))  # as the Mode calls it
                     # Noted before merging, where a wider finding could take over the label.
                     secrets_ += [v for s in spans if s.label == "SECRET" and _tells(v := text[s.start:s.end])]
                     secrets_ += [v for s in by_rules if s.label == "SECRET" and (v := text[s.start:s.end]) in known]
@@ -663,7 +669,7 @@ class Engine:
             spans = self._absorb(spans, _beyond(known, spans))
             spans += _apart(known, [(s.start, s.end) for s in spans])
         if said:
-            spans = self.code.spans(text, spans, self.by_tag, self.by_value)
+            spans = (self.code.spans if self.words_only else self.code.with_models)(text, spans, self.by_tag, self.by_value)
         parts, pos = [], 0
         for s in sorted(spans, key=lambda s: s.start):
             parts += [text[pos:s.start], self._tag_span(s, text[s.start:s.end])]

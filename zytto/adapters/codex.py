@@ -105,8 +105,15 @@ def _managed() -> str | None:
     return None
 
 
+def _cd(args: list[str]) -> str:
+    """The folder of -C, or nothing."""
+    return next((a[5:] if a.startswith("--cd=") else v for a, v in zip(args, [*args[1:], ""]) if a in ("-C", "--cd") or a.startswith("--cd=")), "")
+
+
 class Codex(Adapter):
     name, title = "codex", "Codex CLI"
+    once = frozenset({"exec", "e", "review", "sandbox", "debug", "archive", "unarchive", "delete", "help", "-h", "--help", "-V", "--version"})
+    valued = frozenset(WITH_VALUE)
     question = ("exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "-")
     upstream = "https://api.openai.com/v1"
     chatgpt = "https://chatgpt.com/backend-api/codex"
@@ -149,6 +156,9 @@ class Codex(Adapter):
         if command in ALONE:
             raise SystemExit(f"[zytto] run codex {command} without zytto. It sends nothing of yours to a model")
 
+    def folder(self, args):
+        return super().folder(args) / _cd(args)
+
     def find(self):
         binary = super().find()
         if WINDOWS and binary and not binary.lower().endswith(".exe"):  # npm puts a batch file in front of it, which cannot take the settings below
@@ -156,7 +166,7 @@ class Codex(Adapter):
         return binary
 
     def servers(self, folder, args, env):
-        folder = folder / next((v for flag, v in zip(args, args[1:]) if flag in ("-C", "--cd")), "")
+        folder = folder / _cd(args)
         home = Path(env.get("CODEX_HOME") or Path.home() / ".codex")
         paths = [home / "config.toml", *(p / ".codex/config.toml" for p in [folder, *folder.parents])]
         return [s for path in dict.fromkeys(paths) for s in from_entries(read(path, tomllib.loads).get("mcp_servers"), path)]

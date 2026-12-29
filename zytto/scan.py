@@ -275,7 +275,7 @@ def pick(items: list[dict], note: str = "Enter = save   Esc = cancel") -> list[d
                                 "count": "?", "around": "Added locally. Saved on Enter."})
 
 
-def _fzf_env():
+def fzf_env():
     return {k: v for k, v in os.environ.items() if not k.upper().startswith("FZF_")}
 
 
@@ -305,7 +305,7 @@ def tick(lines: list[str], on: list[int], header: str, add: bool = True) -> tupl
             [str(FZF), "--print-query", "--multi", "--ansi", "--sync", "--no-sort", "--layout=reverse", "--delimiter=\t", "--with-nth=2..", "--marker=✔ ",
              "--prompt=search> ", f"--with-shell={shell}", "--bind", f"enter:transform:{say('save')}", "--bind", f"ctrl-y:transform:{say('add')}" if add else "ctrl-y:ignore", "--bind", "left-click:toggle,right-click:toggle,double-click:toggle,space:toggle,alt-space:put( ),ctrl-a:select-all,ctrl-d:deselect-all",
              "--header", header],
-            input="\n".join(f"{i}\t{line}" for i, line in enumerate(lines)).encode("utf-8", "replace"), stdout=subprocess.PIPE, env=_fzf_env() | {"FZF_DEFAULT_OPTS_FILE": options.name})
+            input="\n".join(f"{i}\t{line}" for i, line in enumerate(lines)).encode("utf-8", "replace"), stdout=subprocess.PIPE, env=fzf_env() | {"FZF_DEFAULT_OPTS_FILE": options.name})
     if r.returncode == 130:
         return None
     if r.returncode not in (0, 1):
@@ -360,7 +360,7 @@ def _show(text: bytes) -> bool:
     """A pager. Windows has no less, so the bundled fzf shows the lines there."""
     if WINDOWS:
         lines = subprocess.run([str(FZF), "--disabled", "--no-sort", "--layout=reverse", "--wrap", "--prompt=> ", "--header=Arrows and Page Down = scroll   q = done",
-                                "--bind=q:accept,enter:accept"], input=text, stdout=subprocess.DEVNULL, env=_fzf_env())
+                                "--bind=q:accept,enter:accept"], input=text, stdout=subprocess.DEVNULL, env=fzf_env())
         return lines.returncode in (0, 1)
     return not subprocess.run(["less", "-FX"], input=text, env={"PATH": os.environ["PATH"], "TERM": os.environ.get("TERM", "xterm"),
                                                                 "LESSSECURE": "1", "LESSHISTFILE": "-", "LESSCHARSET": "utf-8"}).returncode

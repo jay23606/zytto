@@ -150,7 +150,7 @@ class Collector:
     def apply(self) -> None:
         names = [k for box in self.keys for k in box]
         # With --zytto-code each word of a path is judged on its own there: src/WORD_1a2b3c4d_backup/getNAME_1a2b3c4dInvoice.py
-        paths = {path: "ID" for _, _, text, _ in self.slots if not (self.engine.code and text in self.said) for path in path_stems(text)}
+        paths = {path: "ID" for _, _, text, _ in self.slots if not (self.engine.words_only and text in self.said) for path in path_stems(text)}
         if paths:
             self.engine.hide_always(paths)
         results = self.engine.anonymize_many([(text, models) for _, _, text, models in self.slots]

@@ -50,6 +50,8 @@ class Adapter(ABC):
     waiting: dict[str, str] = {}  # environment that keeps the client from giving up while the user is choosing
     for_user: tuple[str, ...] = ()  # what its "mcp add" needs to add a server for every folder
     helper = ""  # the header that marks a request of a helper of the model, whose prompt the model wrote and not the user
+    once: frozenset[str] = frozenset()  # arguments for one answer or another command, where no session opens and no menu belongs
+    valued: frozenset[str] = frozenset()  # options whose value is the next argument
     asking = False  # this session only asks that question, so the client gets no tools
     question: tuple[str, ...] = ()  # the arguments for one question that is read from stdin, for zytto check. Without it the client cannot be asked
     public: re.Pattern | None = None  # names in calls without a conversation that may hold a long number, such as those of cloud projects
@@ -57,6 +59,14 @@ class Adapter(ABC):
     # -- starting the client
     def check(self, args: list[str], env: dict[str, str], options: set[str]) -> None:
         """Raises SystemExit if these arguments or this environment would lead around the proxy. Runs before anything else."""
+
+    def opens(self, args: list[str]) -> bool:
+        """A session where the user types, as far as the arguments tell."""
+        return not any(a.partition("=")[0] in self.once for before, a in zip(["", *args], args) if before not in self.valued)
+
+    def folder(self, args: list[str]) -> Path:
+        """Where the session works."""
+        return Path.cwd()
 
     def find(self) -> str | None:
         """The program to start."""

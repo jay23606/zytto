@@ -5,15 +5,17 @@
     dictionary.py  languages/*.txt, programming/*.txt and whitelist/*.txt    the words that stay readable
     mode.py        the general rules, which use the other two
     config.py      zytto config: which files count
+    menu.py        the menu at the start of a session: this mode, the one with AI, or both
 
 The code holds nothing specific: no list of names, companies, streets or kinds of numbers. That belongs in the text files.
 The rest of Zytto uses only what is in this file, and the Mode that start() puts into the engine. README.md says how to remove it all.
 """
 from __future__ import annotations
 
-OPTION = "--zytto-code"
+OPTION, AI, MAX = "--zytto-code", "--zytto-ai", "--zytto-max"  # one of them, or the menu asks. MAX: the AI and the dictionaries together
+MODES, ONLY_AI = {OPTION, AI, MAX}, {"--zytto-strict", "--zytto-images"}
 WORDS = ["NAME", "WORD"]  # the placeholders of words that no dictionary has, with a capital or without
-IN_USE = "ALPHA, only words of the dictionaries are readable, no AI"
+IN_USE = "Code mode, ALPHA, only words of the dictionaries are readable, no AI"
 NOTE = (
     " In this session only common words and words of programming are readable. NAME_ and WORD_ placeholders stand for any other word, with a capital or without, "
     "and often for one part of a longer name, as in HouseOfNAME_1a2b3c4d or get_WORD_1a2b3c4d.py. Many are harmless words, code or another language. "
@@ -32,16 +34,27 @@ def labels() -> list[str]:
 
 def check(options: set[str]) -> None:
     """Raises SystemExit if the option does not work here."""
-    if options & {"--zytto-strict", "--zytto-images"}:
-        raise SystemExit(f"[zytto] {OPTION} cannot be combined with --zytto-strict or --zytto-images")
+    chosen = sorted(options & MODES)
+    if wrong := chosen[1:] or chosen != [AI] and chosen and sorted(options & ONLY_AI):
+        raise SystemExit(f"[zytto] {chosen[0]} cannot be combined with {wrong[0]}")
 
 
-def start(engine) -> str:
+def choose(options: set[str], folder) -> set[str] | None:
+    """The options with a mode: that of the menu, if no option decides it already. None if the user does not want to start."""
+    if options & (MODES | ONLY_AI):
+        return options
+    from . import menu
+    mode = menu.choose(folder)
+    return options | {mode} if mode else None
+
+
+def start(engine, everything: bool = False) -> str:
     """From now on the Mode decides what of the conversation is hidden. Returns what to tell the user."""
     from . import config, mode
     from .identity import identity
-    engine.code = mode.load()
+    engine.code = mode.load(everything)
     engine.hide_always(identity(engine.code.dictionary.base.all))
     off = config.load()[1]
-    return ("ALPHA, for source code: names made of normal words stay readable. Use the normal mode for mails, documents and customer data. "
-            f"Also hidden: {', '.join(sorted(engine.code.hide)) or 'nothing ticked'}. Files not used: {', '.join(sorted(off)) or 'none'}. To change it: zytto config")
+    return (("ALPHA: the AI and the dictionaries together. Many harmless words are hidden too. " if everything else
+             "ALPHA, for source code: names made of normal words stay readable. Use the Documents mode for mails, documents and customer data. ")
+            + f"Also hidden: {', '.join(sorted(engine.code.hide)) or 'nothing ticked'}. Files not used: {', '.join(sorted(off)) or 'none'}. To change it: zytto config")

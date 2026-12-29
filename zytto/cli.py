@@ -4,11 +4,16 @@ zytto codex [options] [codex arguments]
 For the options of the client itself: claude --help, agy --help, codex --help
 
 Runs one session of Claude Code, Antigravity CLI or Codex CLI through the local proxy. Private values are hidden by themselves. If Zytto is not sure, a window asks you.
+A menu at the start lets you choose the mode: Documents, with AI, or Code, with dictionaries.
   --no-review      never ask, only hide
   --zytto-strict   also mask dates, locations, institutions and partial names in prompts and documents;
                    not with --no-review or --zytto-images
-  --zytto-code     ALPHA, for source code: hide every word that is in no dictionary and every long number, without AI.
-                   Claude only, not with --zytto-strict, --zytto-images or --zytto-scan. See zytto config
+  --zytto-ai       Documents mode, without the menu: AI finds names, companies and addresses. Also used where nobody can choose,
+                   as in scripts
+  --zytto-code     Code mode, without the menu. ALPHA, for source code: hide every word that is in no dictionary and every long number, without AI.
+                   Not with --zytto-strict, --zytto-images or --zytto-scan. See zytto config
+  --zytto-max      Max mode, without the menu. ALPHA: AI and dictionaries together, with all dates and places, and without questions.
+                   Not with --zytto-strict, which it includes, or --zytto-images
   --zytto-scan[=FOLDER]
                    first check the documents in the folder (default: this one) and pick the values to hide
   --zytto-images   send images and PDFs as they are, unchecked (normally only their masked text is sent);
@@ -63,7 +68,8 @@ def say(text: str) -> None:
 # Every option of a session, with what it does beyond masking in the words of the line shown at the start.
 IN_USE = {"--zytto-images": "images and PDFs are sent UNCHECKED", "--zytto-log": "requests are saved here in plain text",
           "--zytto-type": "real values can be typed into windows", "--no-review": "no questions about doubtful values", "--zytto-strict": "strict masking",
-          code_mode.OPTION: code_mode.IN_USE,
+          code_mode.AI: "Documents mode, with AI", code_mode.OPTION: code_mode.IN_USE,
+          code_mode.MAX: "Max mode, ALPHA, with AI and dictionaries, everything doubtful is hidden",
           "--zytto-preview": "every request waits for your approval"}
 
 
@@ -160,9 +166,8 @@ def check_options(options: set[str], adapter: adapters.Adapter) -> None:
         raise SystemExit("[zytto] strict mode needs the review, so it cannot be combined with --no-review")
     if strict and images:
         raise SystemExit("[zytto] strict mode cannot send unchecked attachments")
-    if code_mode.OPTION in options:
-        code_mode.check(options)
-    if review or "--zytto-preview" in options:
+    code_mode.check(options)
+    if review and not options & {code_mode.OPTION, code_mode.MAX} or "--zytto-preview" in options:  # those two never ask
         if problem := system.window_problem():
             raise SystemExit(f"[zytto] {problem}. Use --no-review to mask automatically without questions")
         if "--zytto-preview" in options and not WINDOWS and not shutil.which("less"):
@@ -174,7 +179,7 @@ def prepare(engine: Engine, key: bytes, options: set[str], to_scan: list[str], e
     from . import scan
     if to_scan and code_mode.OPTION in options:
         raise SystemExit(f"[zytto] --zytto-scan needs the AI, so it cannot be combined with {code_mode.OPTION}")
-    engine.strict = "--zytto-strict" in options
+    engine.strict = bool(options & {"--zytto-strict", code_mode.MAX})
     if engine.strict:
         say("strict privacy enabled")
     if to_scan and not scan.scan(engine, [Path(x).expanduser() for x in to_scan], key, say):
@@ -186,9 +191,9 @@ def prepare(engine: Engine, key: bytes, options: set[str], to_scan: list[str], e
         engine.hide_always(hide)
         say(f"{len(hide)} saved choices loaded for this session")
     engine.anonymize_many([("Prova di avvio del controllo locale.", True)])
-    if code_mode.OPTION in options:
-        say(code_mode.start(engine))
-    if "--no-review" not in options and not engine.code:  # there nothing is doubtful
+    if options & {code_mode.OPTION, code_mode.MAX}:
+        say(code_mode.start(engine, code_mode.MAX in options))
+    if "--no-review" not in options and not engine.code:  # there everything doubtful is hidden
         engine.ask = scan.asker(env)
         say("private values are hidden by themselves, and a window asks if one is unclear")
     if "--zytto-type" in options:
@@ -304,8 +309,13 @@ def start(adapter: adapters.Adapter, rest: list[str], options: set[str], to_scan
         raise SystemExit(f"[zytto] {remote[0]} runs outside this computer, so it cannot be anonymized")
     adapter.check(rest, env, options)
     binary = program(adapter, rest)
-    check_options(options, adapter)
     with running(STATE):
+        if not run and not to_scan and adapter.opens(rest) and all(s.isatty() for s in (sys.stdin, sys.stdout, sys.stderr)):
+            options = code_mode.choose(options, adapter.folder(rest))
+            if options is None:
+                say("cancelled, nothing was started")
+                return 1
+        check_options(options, adapter)
         return session(adapter, binary, rest, options, to_scan, env, run)
 
 

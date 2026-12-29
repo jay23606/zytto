@@ -134,6 +134,8 @@ class Agy(Adapter):
     gemini = "https://generativelanguage.googleapis.com"
     format = Gemini(Notes(NOTE, paths=PATH_NOTE), AgyTools(TOOLS))
     log = "agy.log"
+    once = frozenset({"-p", "-print", "--print", "-prompt", "--prompt", "-h", "--help", "help", "-version", "--version", "agent", "agents", "changelog", "conversations", "install", "mcp", "models", "plugin", "plugins", "usage"})
+    valued = frozenset({"--add-dir", "--agent", "--conversation", "--effort", "--mode", "--model", "--project", "-i", "--prompt-interactive", "-r", "--resume"})
     headers = re.compile(r"(?i)authorization|user-agent|content-type|x-aicode-account-track|client-metadata|accept|"
                          r"x-goog-(?:api-key|ext-525006001-bin|request-reason|api-client|user-project|request-params)")
     query = {"alt": "sse"}
