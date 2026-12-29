@@ -156,6 +156,13 @@ class Files(unittest.TestCase):
                 self.assertIn("WHEN", sent(text, hide={"dates"}))
                 self.assertNotRegex(sent(text, hide={"dates"}), r"\d")
         self.assertEqual(sent("born 12 May 1984"), "born WHEN")  # so old that it can be a birth date
+        for text in (f"12 / 05 / {year}", f"12 - 05 - {year}", f"12 /05/ {year}", f"3. 12. {year}", f"{year} / 05 / 12"):
+            with self.subTest(text):
+                self.assertEqual(sent(f"on {text} at", hide={"dates"}), "on WHEN at")
+        self.assertEqual(sent("born 12 / 05 / 1984"), "born WHEN")
+        for text in ("x = 8 - 3 - 2", "a = 100 / 2 / 5", "ports 8080 / 9090 / 2024", "size 512 / 16 / 2048"):
+            with self.subTest(text):
+                self.assertEqual(sent(text, hide={"dates"}), text)
 
     def test_found_once_hidden_everywhere(self):
         e = engine(hide={"dates"})
