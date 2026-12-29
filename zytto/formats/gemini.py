@@ -17,7 +17,8 @@ CALLS = ("functionCall", "function_call")
 RESULTS = ("functionResponse", "function_response")
 PROTOCOL = Protocol(
     keys=COMMON_KEYS | {*CALLS, *RESULTS, "request", "contents", "parts", "systemInstruction", "generationConfig", "functionDeclarations",
-                        "attachment_text", "project", "requestId", "userAgent", "requestType", "sessionId", "session_id", "thought", "finishReason", "finish_reason"},
+                        "attachment_text", "project", "requestId", "userAgent", "requestType", "sessionId", "session_id", "thought", "finishReason", "finish_reason", "labels"},
+    labels="body.request.labels",
     ids={(holder, key) for holder in CALLS + RESULTS for key in ("id", "name")},
     sealed_keys={"thoughtSignature", "thought_signature"})
 _REMOTE_FILES = {"fileData", "file_data", "fileUri", "file_uri", "cachedContent", "cached_content"}

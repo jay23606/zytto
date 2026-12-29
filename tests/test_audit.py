@@ -2,6 +2,7 @@
 import json, os, re, shlex, tempfile, time, unittest
 from unittest import mock
 
+from zytto import adapters
 from zytto import check, files, paths, policy
 from zytto.adapters import agy, claude
 from zytto.check import Blocked
@@ -209,6 +210,16 @@ class AuditTests(unittest.TestCase):
         with self.assertRaises(Blocked) as caught:
             anonymize_request({"messages": [{"role": "user", "content": [{"type": "Elena Bertolazzi"}]}]}, self.e)
         self.assertNotIn("Elena", str(caught.exception))
+
+    def test_a_model_may_be_called_like_a_person(self):
+        for client, body in (("claude", {"model": "claude-9", "messages": [{"role": "user", "content": "Claude called"}]}),
+                             ("codex", {"model": "claude-9", "input": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Claude called"}]}]})):
+            with self.subTest(client):
+                e = Engine([], b"k" * 32)
+                e.hide_always({"Claude": "PERSON"})
+                adapters.load(client).format.anonymize(body, e)
+                self.assertEqual(body["model"], "claude-9")
+                self.assertNotIn("Claude", json.dumps(body))
 
     def test_strict_mode_in_both_clients(self):
         class Models:

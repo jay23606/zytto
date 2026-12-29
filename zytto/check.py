@@ -44,6 +44,7 @@ class Protocol:
     """What the check may pass over in the requests of one message format."""
     keys: Set[str] = COMMON_KEYS  # its field names
     settings: Set[str] = frozenset()  # fields at the top that the client sets: single words are not checked there, longer text is
+    labels: str = ""  # the one place where the client puts names of its own, such as used_claude. What stands behind them is checked
     schemas: Set[str] = frozenset()  # fields at the top that describe a JSON document, as "tools" does everywhere
     ids: Set[tuple[str, str]] = frozenset()  # (type of the block or name of the field, key) of names that pair a tool call with its result
     sealed_keys: Set[str] = frozenset()  # made by the provider and signed or encrypted: they go back untouched
@@ -56,6 +57,7 @@ PLAIN = Protocol()
 _SCHEMA_CODE = {"type", "required", "$schema", "$ref", "$id", "pattern", "format"}
 # Below these keys everything is data, whatever its own keys are called.
 _DATA_KEYS = {"input", "args", "response", "const", "default", "enum", "examples", "example", "input_examples"}
+_PROGRAM_NAME = re.compile(r"[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)+")  # used_claude, claude-opus-9: Claude can be a person too
 _CODE_WORD = re.compile(r"[\w.:/+-]{0,200}", re.A)
 _BASE64 = re.compile(r"[A-Za-z0-9+/=_\s-]*")
 
@@ -98,7 +100,7 @@ def _fields(body: dict, protocol: Protocol, notes: Set[str], attachments: bool) 
                         continue  # sent as it is, because the user wants that
                 known = key in protocol.keys
                 here = f"{where}.{key if known else '*'}"
-                if not known and not tools and not (setting and code_word(key)):
+                if not known and not tools and not (setting and code_word(key)) and not (where == protocol.labels and _PROGRAM_NAME.fullmatch(key)):
                     texts.append((here + "(key)", key))
                 walk(value, here, key, tools or key == "tools" and not data, schema, data or key in _DATA_KEYS, setting)
         elif isinstance(node, list):
@@ -111,6 +113,8 @@ def _fields(body: dict, protocol: Protocol, notes: Set[str], attachments: bool) 
             numbers.append((where, str(node)))
 
     for key, value in body.items():
+        if key == "model" and isinstance(value, str) and _PROGRAM_NAME.fullmatch(value):
+            continue
         if key in protocol.settings:
             walk(value, key, setting=True)
         elif key in protocol.conversation:

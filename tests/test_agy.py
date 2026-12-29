@@ -5,12 +5,36 @@ import unittest
 
 from bench.through import agy_request as scan
 from zytto.adapters.agy import ADAPTER
-from zytto.check import Blocked
+from zytto.check import Blocked, ResidualData, verify
+from zytto.formats.gemini import PROTOCOL
 from zytto.engine import Engine
 from tests.test_files import PDFS
 
 
 class AgyTests(unittest.TestCase):
+    def test_labels_of_the_client_are_no_private_data(self):
+        """Claude is a name of persons too: agy sends used_claude with every request, and each one would be refused."""
+        def send(text="Claude Ferretto called", labels=None, args=None):
+            engine = Engine([], b"k" * 32)
+            engine.hide_always({"Claude": "PERSON", "Ferretto": "PERSON"})
+            contents = [{"role": "user", "parts": [{"text": text}]}]
+            if args:
+                contents.append({"role": "model", "parts": [{"functionCall": {"name": "note", "args": args}}]})
+            body = {"model": "claude-9", "request": {"contents": contents, "labels": {"used_claude": "false", "model_enum": "claude-9", **(labels or {})}}}
+            scan(body, engine)
+            return body
+        out = send(args={"labels": {"owner": "Ferretto"}})
+        self.assertEqual((out["model"], out["request"]["labels"]["used_claude"]), ("claude-9", "false"))
+        self.assertNotIn("claude-9", out["request"]["labels"].values())  # what stands behind a label is judged like any text
+        self.assertNotRegex(json.dumps(out["request"]["contents"]), "Claude|Ferretto")
+        for body in ({"request": {"labels": {"note": "Ferretto"}}}, {"request": {"labels": {"note": {"Ferretto": 1}}}}, {"request": {"labels": {"ask Ferretto": "1"}}},
+                     {"request": {"contents": [{"labels": {"Ferretto": "1"}}]}}, {"request": {"generationConfig": {"labels": {"Ferretto": "1"}}}}, {"labels": {"Ferretto": "1"}},
+                     {"model": "Ferretto"}, {"model": "ferretto"}, {"model": {"ferretto-9": 1}}):
+            engine = Engine([], b"k" * 32)
+            engine.hide_always({"Ferretto": "PERSON"})
+            with self.subTest(body), self.assertRaises(ResidualData):  # nothing else passes the last check
+                verify(body, engine, PROTOCOL)
+
     def setUp(self):
         self.engine = Engine([], b"fixture")
         self.engine.hide_always({"Zanotti": "PERSON"})
