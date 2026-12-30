@@ -129,19 +129,27 @@ def summed(found: list[dict]) -> dict:
             "seconds": 1e4 * sum(f["seconds"] for f in found) / sum(f["characters"] for f in found)}
 
 
+MODES = {"Documents (AI)": ("Documents mode", "Mails, contracts, customer data", "AI models on your computer find names, companies and addresses. Asks you when in doubt"),
+         "Code": ("Code mode <sub>alpha</sub>", "Source code and logs", "No AI, almost no wait. Hides every word it doesn't know"),
+         "Max": ("Max mode <sub>alpha</sub>", "When privacy matters more than speed", "Both together, with all dates and places. The AI understands a little less")}
+
+
 def table(reached: dict[str, dict]) -> str:
-    """For README.md. reached: mode -> what it reached."""
+    """For README.md. reached: mode -> what it reached. In HTML, because one heading spans the three modes."""
     light = lambda x: f"{'🟢' if x >= 95 else '🟡' if x >= 80 else '🔴'} {report.percent(x)}"  # noqa: E731
     wait = lambda x: f"{x:.{int(x < 1)}f} s"  # noqa: E731 - it differs a lot from one computer to the next
-    parts = {"How much each mode hides": (light, {"**Documents and mails**": "documents", "**Project files**: SQL, .env, JSON, logs": "projects", "**Client names in source code**": UNKNOWN,
-                                            "**Client names like normal words**: Bluebird": ORDINARY, "**Dates in documents** ¹": "dates"}),
-             "What each mode costs": (None, {"**Harmless code words hidden by mistake**": "lost", "**Wait for 10,000 new characters**": "seconds"})}
-    lines = []
-    for title, (form, rows) in parts.items():
-        lines += [f"### {title}", "", "| | " + " | ".join(name.split(" (")[0] + " mode" for name in reached) + " |", "|---" + "|:---:" * len(reached) + "|"]
-        lines += [f"| {name} | " + " | ".join((form or (wait if key == "seconds" else report.percent))(one[key]) for one in reached.values()) + " |" for name, key in rows.items()]
-        lines += ["", "🟢 95% or more · 🟡 80 to 95% · 🔴 less than 80%: use another mode, or add the name with `zytto hide`", ""] if form else [""]
-    return "\n".join(lines + ["<sub>¹ Code: only if you tick dates in `zytto config`.</sub>"])
+    hides = {"Documents and mails": "documents", "Project files: SQL, .env, JSON, logs": "projects", "Client names in source code": UNKNOWN,
+             "Client names like normal words: Bluebird": ORDINARY, "Dates in documents": "dates"}
+    row = lambda name, cells: f"<tr><td><b>{name}</b></td>" + "".join(f'<td align="center">{x}</td>' for x in cells) + "</tr>"  # noqa: E731
+    band = lambda text: f'<tr><th colspan="4" align="left"><b>{text}</b></th></tr>'  # noqa: E731
+    said, got = [MODES[name] for name in MODES], [reached[name] for name in MODES]
+    return "\n".join(["<table>", '<tr><th></th><th colspan="3">Choose one mode</th></tr>', "<tr><th></th>" + "".join(f'<th width="24%">{x[0]}</th>' for x in said) + "</tr>",
+                      row("Best for", (x[1] for x in said)), row("How it works", (x[2] for x in said)),
+                      band("How much this mode hides"), *(row(name, (light(x[key]) for x in got)) for name, key in hides.items()),
+                      band("What this mode costs"), row("Harmless code words hidden by mistake", (report.percent(x["lost"]) for x in got)),
+                      row("Wait for 10,000 new characters", (wait(x["seconds"]) for x in got)), "</table>", "",
+                      "🟢 95% or more · 🟡 80 to 95% · 🔴 less than 80%: choose another mode, or add the name with `zytto hide`", "",
+                      "<sub>Code hides dates only if you tick them in `zytto config`.</sub>"])
 
 
 def line(name, found) -> str:

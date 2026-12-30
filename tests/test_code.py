@@ -509,11 +509,11 @@ class Menu(unittest.TestCase):
         """bench.code --write puts both there."""
         table = (FOLDER.parent.parent / "README.md").read_text(encoding="utf-8")
         def shares(name):
-            return re.search(rf"^\| \*\*{name}\*\*.*? \| \S ([\d.]+)% \| \S ([\d.]+)% \| \S ([\d.]+)% \|$", table, re.M).groups()
+            return re.search(rf"<b>{name}.*?</b></td>" + r'<td align="center">\S ([\d.]+)%</td>' * 3 + "</tr>", table).groups()
 
         def row(name):
             return [f"{int(float(x))}%" for x in shares(name)]
-        (code, _, most), (code_docs, ai_docs, most_docs) = row("Client names in source code"), row("Documents and mails")
+        (_, code, most), (ai_docs, code_docs, most_docs) = row("Client names in source code"), row("Documents and mails")
         self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-ai"]), [ai_docs])
         self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-code"]), [code, code_docs])
         self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-max"]), [most_docs, most])
