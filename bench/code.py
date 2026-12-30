@@ -21,7 +21,7 @@ from zytto.privacy import _pieces
 
 _WORD = re.compile(r"[^\W_]+")
 UNKNOWN, ORDINARY, CLEAN = "surname", "ordinary word", "Code (no private data)"
-PROSE = {"chat_it", "chat_en", "whatsapp", "meeting_notes", "mail_thread", "medical", "invoice", "ticket"}  # in bench.sessions. The rest are files of a project
+PROSE = {"chat_it", "chat_en", "whatsapp", "meeting_notes", "mail_thread", "newsletter", "medical", "invoice", "ticket"}  # in bench.sessions. The rest are files of a project
 
 
 def built_in(hide=frozenset()) -> mode.Mode:
