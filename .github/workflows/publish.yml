@@ -67,4 +67,4 @@ jobs:
           { git log --reverse --format='- %s' ${last:+"$last.."}"$COMMIT"; printf '\nUpdate with `zytto update`.\n'; } > "$RUNNER_TEMP/notes.md"
           title=${TAG/-beta./ beta }
           gh release create "$TAG" --target "$COMMIT" --title "$title" --notes-file "$RUNNER_TEMP/notes.md" ${{ contains(needs.pypi.outputs.tag, '-beta.') && '--prerelease' || '' }}
-          gh workflow run models.yml --ref "$TAG"  # a tag made by a workflow does not start it
+          for next in models numbers; do gh workflow run $next.yml --ref "$TAG"; done  # a tag made by a workflow does not start them

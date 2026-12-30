@@ -64,7 +64,7 @@ Then work as usual. Zytto remembers your choice for each folder.
 
 ## Real tests, run by GitHub
 
-Nobody types these numbers. For every release, [GitHub's own computers](https://github.com/webinadvance/zytto/actions/workflows/models.yml) run Zytto with its real AI models on thousands of private values, count what stays readable, and fill in the tables here. Good or bad, they are published. The people and companies in the tests are invented.
+Nobody types these numbers. For every release, [GitHub's own computers](https://github.com/webinadvance/zytto/actions/workflows/numbers.yml) run Zytto with its real AI models on thousands of private values, count what stays readable, and fill in the tables here. Good or bad, they are published. The people and companies in the tests are invented.
 
 <!-- code results -->
 | Hidden by itself | Code | Documents (AI) | Max |
@@ -127,7 +127,7 @@ Version 0.3.0b28, 2026-12-27, invented people only.
 |---|---|---|
 | Every part of the program, on Linux and Windows | Every change | [Tests](https://github.com/webinadvance/zytto/actions/workflows/test.yml) |
 | Whole sessions of the real Claude Code, Antigravity CLI and Codex CLI with an invented AI provider, which records what reaches it | Before every release on Linux, after it also on macOS and Windows | [Sessions](https://github.com/webinadvance/zytto/actions/workflows/models.yml) |
-| How much is hidden: the tables above | After every release | [Measurements](https://github.com/webinadvance/zytto/actions/workflows/models.yml) |
+| How much is hidden: the tables above | After every release | [Measurements](https://github.com/webinadvance/zytto/actions/workflows/numbers.yml) |
 | What still got through, value by value | After every release | [The list](https://github.com/webinadvance/zytto/blob/main/bench/published/leaks.md) |
 
 You can [repeat all of it](https://github.com/webinadvance/zytto/blob/main/GUIDE.md#how-much-it-catches) on your computer.
