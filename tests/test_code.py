@@ -508,13 +508,16 @@ class Menu(unittest.TestCase):
     def test_the_numbers_are_those_of_the_readme(self):
         """bench.code --write puts both there."""
         table = (FOLDER.parent.parent / "README.md").read_text(encoding="utf-8")
+        def shares(name):
+            return re.search(rf"^\| \*\*{name}\*\*.*? \| \S ([\d.]+)% \| \S ([\d.]+)% \| \S ([\d.]+)% \|$", table, re.M).groups()
+
         def row(name):
-            return [f"{int(float(x))}%" for x in re.search(rf"^\| {name} \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|$", table, re.M).groups()]
-        (code, _, most), (code_docs, ai_docs, most_docs) = row("Names of clients in source code"), row("Private data in documents")
+            return [f"{int(float(x))}%" for x in shares(name)]
+        (code, _, most), (code_docs, ai_docs, most_docs) = row("Client names in source code"), row("Documents and mails")
         self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-ai"]), [ai_docs])
         self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-code"]), [code, code_docs])
         self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-max"]), [most_docs, most])
-        self.assertTrue(all(float(x) < 75 for x in re.search(r"^\| The same if .* \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|$", table, re.M).groups()))
+        self.assertTrue(all(float(x) < 75 for x in shares("Client names like normal words")))
         self.assertLess(max(len(line) for text in (*menu.MODES.values(), menu.HEADER) for line in text.split("\n")), 74)  # a small terminal
 
 

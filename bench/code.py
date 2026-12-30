@@ -131,12 +131,17 @@ def summed(found: list[dict]) -> dict:
 
 def table(reached: dict[str, dict]) -> str:
     """For README.md. reached: mode -> what it reached."""
-    rows = [("Private data in project files: SQL, .env, JSON, CSV, YAML, logs, diffs", "projects", "{:.1f}%"), ("Names of clients in source code", UNKNOWN, "{:.1f}%"), ("The same if the name is an ordinary word, such as Bluebird", ORDINARY, "{:.1f}%"), ("Private data in documents", "documents", "{:.1f}%"),
-            ("Dates in documents. Code: only if ticked in `zytto config`", "dates", "{:.1f}%"),
-            ("Harmless words of code hidden by mistake", "lost", "{:.1f}%"), ("Time for a new file of 10,000 characters", "seconds", "{:.2f} s")]
-    lines = ["| Hidden by itself | " + " | ".join(reached) + " |", "|---" * (len(reached) + 1) + "|"]
-    shown = lambda form, x: report.percent(x) if "%" in form else form.format(x)  # noqa: E731
-    return "\n".join(lines + [f"| {name} | " + " | ".join(shown(form, one[key]) for one in reached.values()) + " |" for name, key, form in rows])
+    light = lambda x: f"{'🟢' if x >= 95 else '🟡' if x >= 80 else '🔴'} {report.percent(x)}"  # noqa: E731
+    wait = lambda x: f"{x:.{int(x < 1)}f} s"  # noqa: E731 - it differs a lot from one computer to the next
+    parts = {"How much is hidden": (light, {"**Documents and mails**": "documents", "**Project files**: SQL, .env, JSON, logs": "projects", "**Client names in source code**": UNKNOWN,
+                                            "**Client names like normal words**: Bluebird": ORDINARY, "**Dates in documents** ¹": "dates"}),
+             "What it costs": (None, {"**Harmless code words hidden by mistake**": "lost", "**Wait for 10,000 new characters**": "seconds"})}
+    lines = []
+    for title, (form, rows) in parts.items():
+        lines += [f"### {title}", "", "| | " + " | ".join(name.split(" (")[0] for name in reached) + " |", "|---" + "|:---:" * len(reached) + "|"]
+        lines += [f"| {name} | " + " | ".join((form or (wait if key == "seconds" else report.percent))(one[key]) for one in reached.values()) + " |" for name, key in rows.items()]
+        lines += ["", "🟢 95% or more · 🟡 80 to 95% · 🔴 less than 80%: use another mode, or add the name with `zytto hide`", ""] if form else [""]
+    return "\n".join(lines + ["<sub>¹ Code: only if you tick dates in `zytto config`.</sub>"])
 
 
 def line(name, found) -> str:
@@ -182,7 +187,7 @@ def main() -> None:
     print(f"\n{len(files) // 2} files with names\n\n{out}")
     if args.write:
         now = {"version": report.version_of(args.version), **report.origin()}
-        report.put(report.ROOT / "README.md", f"{out}\n\n{report.measured(now)}. Times on {now['computer']}.", "code results")
+        report.put(report.ROOT / "README.md", f"{out}<br>\n<sub>{report.measured(now)}. Times on {now['computer']}.</sub>", "code results")
         menu.NUMBERS.write_text(json.dumps({name: {"names": one[UNKNOWN], "documents": one["documents"]} for name, one in reached.items()}, indent=1) + "\n", encoding="utf-8")
 
 

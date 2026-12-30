@@ -64,23 +64,33 @@ Then work as usual. Zytto remembers your choice for each folder.
 
 ## Real tests, run by GitHub
 
-Nobody types these numbers. For every release, [GitHub's own computers](https://github.com/webinadvance/zytto/actions/workflows/numbers.yml) run Zytto with its real AI models on thousands of private values, count what stays readable, and fill in the tables here. Good or bad, they are published. The people and companies in the tests are invented.
+After every release, [GitHub](https://github.com/webinadvance/zytto/actions/workflows/numbers.yml) runs Zytto with its real AI models on invented private data and fills in these tables. Nobody types the numbers.
 
 <!-- code results -->
-| Hidden by itself | Code | Documents (AI) | Max |
-|---|---|---|---|
-| Private data in project files: SQL, .env, JSON, CSV, YAML, logs, diffs | 99.4% | 100% | 100% |
-| Names of clients in source code | 94.3% | 33.3% | 96.1% |
-| The same if the name is an ordinary word, such as Bluebird | 25.3% | 28.7% | 57.1% |
-| Private data in documents | 86.0% | 97.5% | 99.2% |
-| Dates in documents. Code: only if ticked in `zytto config` | 88.4% | 0.7% | 89.9% |
-| Harmless words of code hidden by mistake | 1.7% | 4.1% | 5.5% |
-| Time for a new file of 10,000 characters | 0.08 s | 11.09 s | 10.43 s |
+### How much is hidden
 
-Version 0.3.0b48, 2026-12-30, [measured by GitHub](https://github.com/webinadvance/zytto/actions/runs/52758066343). Times on Linux x86_64, 4 threads, no GPU.
+| | Code | Documents | Max |
+|---|:---:|:---:|:---:|
+| **Documents and mails** | 🟡 86.0% | 🟢 97.5% | 🟢 99.2% |
+| **Project files**: SQL, .env, JSON, logs | 🟢 99.4% | 🟢 100% | 🟢 100% |
+| **Client names in source code** | 🟡 94.3% | 🔴 33.3% | 🟢 96.1% |
+| **Client names like normal words**: Bluebird | 🔴 25.3% | 🔴 28.7% | 🔴 57.1% |
+| **Dates in documents** ¹ | 🟡 88.4% | 🔴 0.7% | 🟡 89.9% |
+
+🟢 95% or more · 🟡 80 to 95% · 🔴 less than 80%: use another mode, or add the name with `zytto hide`
+
+### What it costs
+
+| | Code | Documents | Max |
+|---|:---:|:---:|:---:|
+| **Harmless code words hidden by mistake** | 1.7% | 4.1% | 5.5% |
+| **Wait for 10,000 new characters** | 0.1 s | 11 s | 10 s |
+
+<sub>¹ Code: only if you tick dates in `zytto config`.</sub><br>
+<sub>Version 0.3.0b48, 2026-12-30, [measured by GitHub](https://github.com/webinadvance/zytto/actions/runs/52758066343). Times on Linux x86_64, 4 threads, no GPU.</sub>
 <!-- /code results -->
 
-**A client whose name is an ordinary word? Add it with `zytto hide`, and every mode hides it from then on.**
+### More
 
 <details>
 <summary><b>Documents mode in detail</b>: by kind of data, speed and false alarms</summary>
