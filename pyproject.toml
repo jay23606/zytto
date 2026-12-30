@@ -11,14 +11,14 @@ classifiers = ["Operating System :: POSIX :: Linux", "Operating System :: MacOS"
 keywords = ["privacy", "pii", "pseudonymization", "masking", "claude-code", "antigravity", "codex", "proxy"]
 # Exact versions: installing as a tool does not use uv.lock, and other versions could detect differently.
 dependencies = [
-    "gliner2[local]==2.2.0",
+    "gliner2[local]==2.2.2",
     "torch==2.16.0",
     "transformers==5.27.1",
     "peft==0.22.0",
     "safetensors==0.8.0",
     "onnxruntime==1.32.0",
     "tokenizers==0.23.3",
-    "numpy==2.5.5",
+    "numpy==2.6.0",
     "huggingface-hub==2.8.0",
     "aiohttp==3.14.5",
     "cryptography==51.0.1",

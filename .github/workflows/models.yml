@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
       - uses: ./.github/actions/documents
-      - run: npm install --global @anthropic-ai/claude-code@2.1.357 @openai/codex@0.180.0
+      - run: npm install --global @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
       - run: uv sync --locked --python 3.12
       - run: uv run --no-sync zytto setup --models
       - name: Antigravity CLI, Linux and macOS

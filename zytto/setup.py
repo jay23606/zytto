@@ -36,11 +36,11 @@ OCR = {
 }
 
 FZF = {  # system and machine: (name of the release, checksum of the program)
-    ("Linux", "x86_64"): ("linux_amd64.tar.gz", "b71cac8f7f4a3473ac3ede7fb69f4aceedef6e82743474b2698cc902fabac40b"),
-    ("Linux", "aarch64"): ("linux_arm64.tar.gz", "e518b2db27efcd3df8f6f893edb48ab8216be25d6ff228edc2b17793133f483e"),
-    ("Darwin", "arm64"): ("darwin_arm64.tar.gz", "602526a4477b41aadedb8673612ff128e0e4e698a949d3ac814a9bce3b62b9e0"),
-    ("Windows", "AMD64"): ("windows_amd64.zip", "8016ea8289e0aecfb46f77a6d6d5918ece1ced33626a271ad6e5f6b1c652956a"),
-    ("Windows", "ARM64"): ("windows_arm64.zip", "e25fbfc6e62988dae86c45b1c6c84b29264a20c98a5043e235a16c77414d4567"),
+    ("Linux", "x86_64"): ("linux_amd64.tar.gz", "427dccb8f2a4afe647ec4c19e63ff0d51e357cc949de08d17d09b329c039793d"),
+    ("Linux", "aarch64"): ("linux_arm64.tar.gz", "186095d9470b8e17e6f42714768e3a0aa118a4201fa0abbc272ac6f54c157a88"),
+    ("Darwin", "arm64"): ("darwin_arm64.tar.gz", "37bcf6fb8b52a1db4e2a63261873dee3557d9fcd8cec508848fce0f2bb3e0556"),
+    ("Windows", "AMD64"): ("windows_amd64.zip", "9fe51b60e10834a31d203ea8c797ddec6bce3c8944ebbf8e82a54a3a43f82bf1"),
+    ("Windows", "ARM64"): ("windows_arm64.zip", "6ca90a3b999111ffaff387df06b4c58c83b91f431ce8edd6726b707afc73981b"),
 }
 
 DOCUMENTS = ("tesseract", "pdfinfo", "pdftotext", "pdfimages", "pdftoppm")
@@ -203,7 +203,7 @@ def download(models: bool) -> None:
 
     def fzf(part):
         archive = part.with_suffix(".archive")
-        fetch(f"https://github.com/junegunn/fzf/releases/download/v0.60.0/fzf-0.60.0-{build}", archive)
+        fetch(f"https://github.com/junegunn/fzf/releases/download/v0.77.0/fzf-0.77.0-{build}", archive)
         if WINDOWS:
             with zipfile.ZipFile(archive) as files:
                 part.write_bytes(files.read(name))
