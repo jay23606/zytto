@@ -64,12 +64,12 @@ Then work as usual. Zytto remembers your choice for each folder.
 
 ## Real tests, run by GitHub
 
-After every release, [GitHub](https://github.com/webinadvance/zytto/actions/workflows/numbers.yml) runs Zytto with its real AI models on invented private data and fills in these tables. Nobody types the numbers.
+After every release, [GitHub](https://github.com/webinadvance/zytto/actions/workflows/numbers.yml) runs Zytto with its real AI models on invented private data and fills in these tables. Nobody types the numbers. You choose the [mode](#use) in the menu when you start.
 
 <!-- code results -->
-### How much is hidden
+### How much each mode hides
 
-| | Code | Documents | Max |
+| | Code mode | Documents mode | Max mode |
 |---|:---:|:---:|:---:|
 | **Documents and mails** | 🟡 86.0% | 🟢 97.5% | 🟢 99.2% |
 | **Project files**: SQL, .env, JSON, logs | 🟢 99.4% | 🟢 100% | 🟢 100% |
@@ -79,9 +79,9 @@ After every release, [GitHub](https://github.com/webinadvance/zytto/actions/work
 
 🟢 95% or more · 🟡 80 to 95% · 🔴 less than 80%: use another mode, or add the name with `zytto hide`
 
-### What it costs
+### What each mode costs
 
-| | Code | Documents | Max |
+| | Code mode | Documents mode | Max mode |
 |---|:---:|:---:|:---:|
 | **Harmless code words hidden by mistake** | 1.7% | 4.1% | 5.5% |
 | **Wait for 10,000 new characters** | 0.1 s | 11 s | 10 s |

@@ -133,12 +133,12 @@ def table(reached: dict[str, dict]) -> str:
     """For README.md. reached: mode -> what it reached."""
     light = lambda x: f"{'🟢' if x >= 95 else '🟡' if x >= 80 else '🔴'} {report.percent(x)}"  # noqa: E731
     wait = lambda x: f"{x:.{int(x < 1)}f} s"  # noqa: E731 - it differs a lot from one computer to the next
-    parts = {"How much is hidden": (light, {"**Documents and mails**": "documents", "**Project files**: SQL, .env, JSON, logs": "projects", "**Client names in source code**": UNKNOWN,
+    parts = {"How much each mode hides": (light, {"**Documents and mails**": "documents", "**Project files**: SQL, .env, JSON, logs": "projects", "**Client names in source code**": UNKNOWN,
                                             "**Client names like normal words**: Bluebird": ORDINARY, "**Dates in documents** ¹": "dates"}),
-             "What it costs": (None, {"**Harmless code words hidden by mistake**": "lost", "**Wait for 10,000 new characters**": "seconds"})}
+             "What each mode costs": (None, {"**Harmless code words hidden by mistake**": "lost", "**Wait for 10,000 new characters**": "seconds"})}
     lines = []
     for title, (form, rows) in parts.items():
-        lines += [f"### {title}", "", "| | " + " | ".join(name.split(" (")[0] for name in reached) + " |", "|---" + "|:---:" * len(reached) + "|"]
+        lines += [f"### {title}", "", "| | " + " | ".join(name.split(" (")[0] + " mode" for name in reached) + " |", "|---" + "|:---:" * len(reached) + "|"]
         lines += [f"| {name} | " + " | ".join((form or (wait if key == "seconds" else report.percent))(one[key]) for one in reached.values()) + " |" for name, key in rows.items()]
         lines += ["", "🟢 95% or more · 🟡 80 to 95% · 🔴 less than 80%: use another mode, or add the name with `zytto hide`", ""] if form else [""]
     return "\n".join(lines + ["<sub>¹ Code: only if you tick dates in `zytto config`.</sub>"])
