@@ -9,7 +9,7 @@ import re
 
 from . import rules
 from .approve import WINDOW_KEYS
-from .check import PLAIN, Blocked, Protocol, code_word, has_structured, leaks, mask_leaks
+from .check import PLAIN, Blocked, Protocol, chosen_word, code_word, has_structured, leaks, mask_leaks
 from .engine import Engine
 from .paths import path_stems
 from .privacy import mask_typed
@@ -108,7 +108,7 @@ class Collector:
             if field in EXAMPLES:
                 self.secrets += named_secrets(name, value)
             if isinstance(value, str):
-                if field not in _CODE or field == "pattern" and has_structured(value):
+                if not chosen_word(self.protocol, field, value) and field not in _CODE or field == "pattern" and has_structured(value):
                     self.text(node, key, False)
             elif field in ("enum", "examples", "input_examples", "example", "default") and isinstance(value, (dict, list)):
                 self.note_secrets(value)

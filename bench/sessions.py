@@ -249,6 +249,23 @@ Best,
 {m('PERSON', a.first)}"""
 
 
+def newsletter(p, r):
+    """What a company sends to its customers. The links lead to it and carry codes of the reader; the one to a public site is no secret."""
+    a, b = p[0], p[1]
+    site = "".join(re.findall(r"[a-z]+", a.company.lower())[:2]) + ".test"
+    link = lambda path: f"https://{r.choice(['www.', m('OPT', 'news') + '.', ''])}{m('LINK', f'{site}/{path}')}"  # noqa: E731
+    hello, survey, shop, bye = (("Gentile", "La Sua opinione conta: il questionario dura due minuti", "Le novità del mese", "Per non ricevere più queste email") if b.it else
+                                ("Dear", "Your opinion matters: the survey takes two minutes", "What is new this month", "To stop these emails"))
+    return f"""From: {m('ORG', a.company)} <{m('EMAIL', 'info@' + site)}>
+To: {m('EMAIL', b.mail)}
+
+{hello} {m('PERSON', b.name)},
+{survey}: {link(f"survey/{r.randint(2024, 2026)}/start?utm_source=newsletter&uid={token(r, 22)}")}
+{shop}: {link(f"it/news/{r.choice(['spring-offer', 'nuova-sede', 'open-day'])}/?utm_campaign=mail_{r.randint(10, 99)}")}
+{bye}: {link(f"u/{token(r, 30)}/{b.user}")}
+https://www.linkedin.com/feed/"""
+
+
 def whatsapp(p, r):
     a, b = p[0], p[1]
     return f"""[03/12/26, 18:41:07] {m('PERSON', a.first)}: ciao, hai sentito {m('PERSON', b.name)}?
@@ -328,7 +345,7 @@ Call back at {m('PHONE', p[2].phone)} after 6 pm."""
 
 PROMPTS = [chat_it, chat_en]
 RESULTS = [csv_file, json_api, env_file, yaml_config, psql_table, sql_dump, app_log, traceback, git_diff, grep_output, code_fixture,
-           mail_thread, whatsapp, meeting_notes, invoice, medical, file_list, html_page, escaped_json, ticket]
+           mail_thread, newsletter, whatsapp, meeting_notes, invoice, medical, file_list, html_page, escaped_json, ticket]
 
 
 def make(sessions, seed):

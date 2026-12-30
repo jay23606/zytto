@@ -5,7 +5,7 @@ permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !contains(github.event.head_commit.message, 'Numbers measured by GitHub') }}  # merging the numbers must not stop a release
 jobs:
   test:
     strategy:
@@ -57,13 +57,13 @@ jobs:
           ./zytto --help
           ./python -c "import torch, onnxruntime, gliner2; print('torch', torch.__version__); assert torch.version.cuda is None"
   models:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, 'Numbers measured by GitHub')
     uses: ./.github/workflows/models.yml
     with:
       only: ubuntu-24.04
   publish:
     needs: [test, models]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, 'Numbers measured by GitHub')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

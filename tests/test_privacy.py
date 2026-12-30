@@ -1,5 +1,6 @@
 from bench.through import agy_request, anonymize_request
 from zytto import rules
+import re
 import unittest
 from zytto import check, privacy
 from zytto.adapters import claude
@@ -30,6 +31,49 @@ class PrivacyTests(unittest.TestCase):
         out = engine.anonymize_many([(v, True) for v in fields], documents=set(fields))
         self.assertNotRegex(str(out[:-1]), "(?i)verdi")
         self.assertEqual(out[-1], "Verdini")
+
+    def test_nothing_that_gives_a_finding_away_stays_beside_it(self):
+        """The rest of a link to a private host, and the rest of a word."""
+        class Model:
+            def detect(self, text):
+                return [Span(m.start(), m.end(), "ORG", "gliner", .95) for m in re.finditer(r"(?<![^\W\d_])[Vv]altrini(?![^\W\d_])", text)]
+        for text, sent in (("https://www.valtrini.test/it/science/5-per-mille/?utm=abc.", r"https://www\.TAG/TAG\."),
+                           ("(https://news.valtrini.test:8080/a?x=1&token=9f8a7b6c5d4e3f2a), go", r"\(https://news\.TAG:8080/TAG=TAG\), go"),
+                           ("www.valtrini.test or m3valtrini.ai", r"www\.TAG or TAG\.ai"),
+                           ("curl https://valtrini.test/a|grep b", r"curl https://TAG/TAG\|grep b"),
+                           ("https://code.example/valtrini/tool/pull/12", r"https://code\.example/TAG/tool/pull/12"),
+                           ("https://code.example/orchid/tool/pull/12", r"https://code\.example/orchid/tool/pull/12")):
+            with self.subTest(text):
+                engine = Engine([Model()], b"k" * 32)
+                out = engine.anonymize_many([(text, True)], documents={text})[0]
+                self.assertRegex(out, "^" + sent.replace("TAG", "[A-Z]+_[0-9a-f]{8}") + "$")
+                self.assertEqual(engine.restore(out), text)
+                self.assertEqual(engine.anonymize_many([(out, True)], documents={out})[0], out)
+
+    def test_the_site_of_a_private_mail_address(self):
+        engine = Engine([], b"k" * 32)
+        text = "From: info@valtrini.test, bot@github.com\nhttps://news.valtrini.test/u/7Kd/start?uid=O45K and https://github.com/pallets/flask"
+        out = engine.anonymize_many([(text, True)])[0]
+        self.assertRegex(out, r"\nhttps://news\.ID_[0-9a-f]{8}/ID_[0-9a-f]{8} and https://github\.com/pallets/flask$")
+        self.assertEqual(engine.anonymize_many([(out, True)])[0], out)
+        self.assertEqual(engine.restore(out), text)
+
+    def test_a_finding_that_reaches_out_of_a_link(self):
+        for picked, text, sent in (("www.valtrini.test", "see www.valtrini.test", r"see www\.TAG"), ("https://www.valtrini.test/secret", "https://www.valtrini.test/secret", r"https://www\.TAG/TAG"),
+                                   ("valtrini.test/a?q=Mario Conti", "https://www.valtrini.test/a?q=Mario Conti", r"https://www\.TAG/TAG TAG")):
+            with self.subTest(text):
+                engine = Engine([], b"k" * 32)
+                engine.hide_always({picked: "ID"})
+                out = engine.anonymize_many([(text, True)])[0]
+                self.assertRegex(out, "^" + sent.replace("TAG", "[A-Z]+_[0-9a-f]{8}") + "$")
+                self.assertEqual(engine.anonymize_many([(out, True)])[0], out)
+                self.assertEqual(engine.restore(out), text)
+                self.assertEqual(engine.anonymize_many([("https://www.example.com/a", True)])[0], "https://www.example.com/a")  # nothing learned from the pieces
+
+    def test_the_rest_of_a_word_is_no_secret(self):
+        spans = [Span(8, 18, "SECRET", "known")]
+        self.assertEqual(privacy.whole("functionblueharborreturning", spans, []), spans)
+        self.assertEqual(len(privacy.whole("a1" * 20_000, [Span(i, i + 1, "ID", "known") for i in range(1, 40_000, 2)], [])), 1)  # each word is looked at once
 
     def test_final_guard_both_adapters(self):
         self.engine.hide_always({"Verdi": "PERSON"})

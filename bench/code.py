@@ -1,12 +1,13 @@
 """How well does --zytto-code do on the public documents of bench.report, next to the normal mode and --zytto-max?
 
     uv run --group bench python -m bench.code [--count 60] [--normal]        --normal also measures the other two, which is slow
-    uv run --group bench python -m bench.code --normal --write                writes the table of README.md
+    uv run --group bench python -m bench.code --normal --write                writes the table of README.md and the numbers of the menu
 
 hidden: every letter and digit of a private value is hidden. readable: none is. In between, a part of it can be read.
 lost: ordinary words that are hidden although they are nobody's data. Files of code hold no private data at all.
 The files that the user added or left out do not count here: it always measures what Zytto brings."""
 import argparse
+import json
 import random
 import re
 import time
@@ -14,7 +15,7 @@ from collections import Counter
 
 from bench import public, report, sessions
 from zytto.engine import Engine
-from zytto.code import dictionary, files, mode, rules
+from zytto.code import dictionary, files, menu, mode, rules
 from zytto.policy import COMMON
 from zytto.privacy import _pieces
 
@@ -134,7 +135,8 @@ def table(reached: dict[str, dict]) -> str:
             ("Dates in documents. Code: only if ticked in `zytto config`", "dates", "{:.1f}%"),
             ("Harmless words of code hidden by mistake", "lost", "{:.1f}%"), ("Time for a new file of 10,000 characters", "seconds", "{:.2f} s")]
     lines = ["| Hidden by itself | " + " | ".join(reached) + " |", "|---" * (len(reached) + 1) + "|"]
-    return "\n".join(lines + [f"| {name} | " + " | ".join(form.format(one[key]) for one in reached.values()) + " |" for name, key, form in rows])
+    shown = lambda form, x: report.percent(x) if "%" in form else form.format(x)  # noqa: E731
+    return "\n".join(lines + [f"| {name} | " + " | ".join(shown(form, one[key]) for one in reached.values()) + " |" for name, key, form in rows])
 
 
 def line(name, found) -> str:
@@ -151,8 +153,11 @@ def main() -> None:
     parser.add_argument("--sessions", type=int, default=12, help="invented working sessions with the files of a project")
     parser.add_argument("--normal", action="store_true")
     parser.add_argument("--write", action="store_true", help="put the table into README.md")
+    parser.add_argument("--version", help="default: the next release")
     parser.add_argument("--show", type=int, default=0, help="so many examples of what was readable and of what was lost")
     args = parser.parse_args()
+    if args.write and not args.normal:
+        parser.error("--write needs --normal: the table has all modes")
     sets = {name: public.with_private_data(report.download(name), args.count) for name in report.SETS}
     sets[CLEAN] = [{"text": text, "spans": []} for _, text in sessions.clean(report.CODE, 7, 30, report.PACKAGES)]
     with_dates = built_in(frozenset(["dates"]))
@@ -176,7 +181,9 @@ def main() -> None:
     out = table(reached)
     print(f"\n{len(files) // 2} files with names\n\n{out}")
     if args.write:
-        report.put(report.ROOT / "README.md", out, "code results")
+        now = {"version": report.version_of(args.version), **report.origin()}
+        report.put(report.ROOT / "README.md", f"{out}\n\n{report.measured(now)}. Times on {now['computer']}.", "code results")
+        menu.NUMBERS.write_text(json.dumps({name: {"names": one[UNKNOWN], "documents": one["documents"]} for name, one in reached.items()}, indent=1) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

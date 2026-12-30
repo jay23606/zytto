@@ -43,7 +43,9 @@ COMMON_KEYS = frozenset({
 class Protocol:
     """What the check may pass over in the requests of one message format."""
     keys: Set[str] = COMMON_KEYS  # its field names
+    names: Set[str] = frozenset({"model"})  # fields at the top with a name that the provider gave or knows, such as claude-opus-9
     settings: Set[str] = frozenset()  # fields at the top that the client sets: single words are not checked there, longer text is
+    choices: Set[str] = frozenset()  # fields at any depth, but not in data, where the client picks a word of the provider, such as "high"
     labels: str = ""  # the one place where the client puts names of its own, such as used_claude. What stands behind them is checked
     schemas: Set[str] = frozenset()  # fields at the top that describe a JSON document, as "tools" does everywhere
     ids: Set[tuple[str, str]] = frozenset()  # (type of the block or name of the field, key) of names that pair a tool call with its result
@@ -59,6 +61,7 @@ _SCHEMA_CODE = {"type", "required", "$schema", "$ref", "$id", "pattern", "format
 _DATA_KEYS = {"input", "args", "response", "const", "default", "enum", "examples", "example", "input_examples"}
 _PROGRAM_NAME = re.compile(r"[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)+")  # used_claude, claude-opus-9: Claude can be a person too
 _CODE_WORD = re.compile(r"[\w.:/+-]{0,200}", re.A)
+_CHOICE = re.compile(r"[a-z]+(?:[_./-][a-z]+)*|[A-Z]+(?:_[A-Z]+)*")  # high, application/json, HARM_CATEGORY_HARASSMENT. A name is written Verdi
 _BASE64 = re.compile(r"[A-Za-z0-9+/=_\s-]*")
 
 # What a client makes up by itself: whole numbers and UUIDs, after at most one word, such as agent/1766/2.
@@ -70,6 +73,11 @@ RANDOM = re.compile(rf"(?:[a-z_]{{1,20}}/)?{_NUMBER}(?:/{_NUMBER})*(?:-\d{{1,6}}
 def code_word(value) -> bool:
     """One word as programs use it: a match there would block every later request."""
     return isinstance(value, str) and bool(_CODE_WORD.fullmatch(value))
+
+
+def chosen_word(protocol: Protocol, key, value) -> bool:
+    """Is it a word that the client picked from a list of the provider?"""
+    return key in protocol.choices and isinstance(value, str) and bool(_CHOICE.fullmatch(value))
 
 
 def _plain(value):
@@ -93,6 +101,8 @@ def _fields(body: dict, protocol: Protocol, notes: Set[str], attachments: bool) 
                     if (tools or schema) and key in _SCHEMA_CODE and _plain(value) \
                             and not has_structured(value if isinstance(value, str) else "\0".join(value)):
                         continue
+                    if not tools and where != protocol.labels and chosen_word(protocol, key, value):
+                        continue
                     if code_word(value) and (tools and key == "name" or not tools and (
                             key in ("type", "role", "media_type") or (kind, key) in protocol.ids or (holder, key) in protocol.ids)):
                         continue
@@ -113,7 +123,7 @@ def _fields(body: dict, protocol: Protocol, notes: Set[str], attachments: bool) 
             numbers.append((where, str(node)))
 
     for key, value in body.items():
-        if key == "model" and isinstance(value, str) and _PROGRAM_NAME.fullmatch(value):
+        if key in protocol.names and isinstance(value, str) and _PROGRAM_NAME.fullmatch(value):
             continue
         if key in protocol.settings:
             walk(value, key, setting=True)

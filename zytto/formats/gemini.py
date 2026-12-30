@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 
 from . import Format, Received
-from ..check import COMMON_KEYS, Blocked, Protocol
+from ..check import COMMON_KEYS, Blocked, Protocol, chosen_word
 from ..collect import EXAMPLES, Collector, canon, drop_short_codes, is_short_code, named_secrets, note_numbers
 from ..files import to_text
 from ..paths import path_stems
@@ -15,9 +15,12 @@ from ..windows import hide_windows
 
 CALLS = ("functionCall", "function_call")
 RESULTS = ("functionResponse", "function_response")
+_LABEL = {"cascade_id", "root_cascade_id", "trajectory_id", "request_id"}
 PROTOCOL = Protocol(
     keys=COMMON_KEYS | {*CALLS, *RESULTS, "request", "contents", "parts", "systemInstruction", "generationConfig", "functionDeclarations",
-                        "attachment_text", "project", "requestId", "userAgent", "requestType", "sessionId", "session_id", "thought", "finishReason", "finish_reason", "labels"},
+                        "attachment_text", "project", "requestId", "userAgent", "requestType", "sessionId", "session_id", "thought", "finishReason", "finish_reason", "labels", *_LABEL},
+    names={"model", "project"},
+    choices={"userAgent", "requestType", "thinkingLevel", "responseMimeType", "mode", "category", "threshold"},
     labels="body.request.labels",
     ids={(holder, key) for holder in CALLS + RESULTS for key in ("id", "name")},
     sealed_keys={"thoughtSignature", "thought_signature"})
@@ -29,7 +32,6 @@ _WORD = re.compile(r"[a-zA-Z0-9_.:-]+")
 # are kept out of the search, but only in exactly this form.
 _NUMBER = r"-?\d{1,20}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 _OWN = {"sessionId": re.compile(_NUMBER), "session_id": re.compile(_NUMBER), "requestId": re.compile(rf"[a-z_]{{1,20}}(?:/(?:{_NUMBER}))+")}
-_LABEL = {"cascade_id", "root_cascade_id", "trajectory_id", "request_id"}
 
 
 def _identifiers(body):
@@ -180,7 +182,7 @@ class _Collector(Collector):
     def is_code(self, node, key, value: str, inside: bool, dynamic: bool, call: bool) -> bool:
         if dynamic:
             return False
-        if key in self.protocol.sealed_keys or node is self.body and key in ("model", "project", "requestId", "userAgent", "requestType"):
+        if key in self.protocol.sealed_keys or node is self.body and (key in self.protocol.names or key == "requestId") or not inside and chosen_word(self.protocol, key, value):
             return True
         # The id and name of a call pair it with its result.
         return bool(_WORD.fullmatch(value)) and (call and key in ("id", "name") or not inside and key in ("role", "name", "id", "type", "sessionId", "session_id"))
@@ -310,7 +312,8 @@ class Gemini(Format):
         if not isinstance(request, dict) or not isinstance(request.get("contents"), list):
             raise Blocked("missing Gemini contents")
         c = _Collector(engine, self.protocol, body, self.tools)
-        c.schema_secrets(request.get("tools") or [])
+        for key in ("tools", "generationConfig", "generation_config"):  # both hold schemas
+            c.schema_secrets(request.get(key) or [])
         for tool in _tools(request):
             note_numbers(engine, tool)
 

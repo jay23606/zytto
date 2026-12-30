@@ -506,10 +506,10 @@ class Menu(unittest.TestCase):
         self.assertEqual((started("claude"), self.options), ((1, True), []))  # Esc
 
     def test_the_numbers_are_those_of_the_readme(self):
-        """After bench.code --write the menu may need new ones."""
+        """bench.code --write puts both there."""
         table = (FOLDER.parent.parent / "README.md").read_text(encoding="utf-8")
         def row(name):
-            return [f"{float(x):.0f}%" for x in re.search(rf"^\| {name} \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|$", table, re.M).groups()]
+            return [f"{int(float(x))}%" for x in re.search(rf"^\| {name} \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|$", table, re.M).groups()]
         (code, _, most), (code_docs, ai_docs, most_docs) = row("Names of clients in source code"), row("Private data in documents")
         self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-ai"]), [ai_docs])
         self.assertEqual(re.findall(r"\d+%", menu.MODES["--zytto-code"]), [code, code_docs])
@@ -667,6 +667,16 @@ class BothModes(unittest.TestCase):
         e.code = built_in()
         self.assertNotIn("bluebird", sent("open /srv/bluebird/report/summary.txt", e))
         self.assertIn("bluebird", sent("open /srv/bluebird/report/summary.txt"))  # each word of a path is judged alone there
+
+    def test_max_hides_the_rest_of_a_link(self):
+        """The dictionaries hide the host, after the models had nothing to say."""
+        e = Engine([Mock(spec=["detect"], detect=lambda text: [])], b"k" * 32)
+        e.code = built_in()
+        for text, out in (("https://www.orbelloni.test/campagna/it/x9?utm_source=news|grep x", "https://www.ID/ID|grep x"),
+                          ("https://orbelloni.test/reset?token=9f8a7b6c5d4e3f2a&lang=it", "https://ID/ID=SECRET&ID"),
+                          ("https://github.com/pallets/flask/pull/12", "https://github.com/pallets/flask/pull/12")):
+            with self.subTest(text):
+                self.assertEqual(sent(text, e), out)
 
     def test_a_session_with_both(self):
         from zytto import cli

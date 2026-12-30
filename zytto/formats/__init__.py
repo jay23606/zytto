@@ -9,6 +9,7 @@ It knows no client either. What two clients with the same format do differently 
 from __future__ import annotations
 
 import json
+import re
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -108,7 +109,7 @@ class Format(ABC):
 
     def identifiers(self, body: dict) -> list[tuple[dict, str]]:
         """(container, key) of random numbers made by the client itself, which could look like a card number. They are not checked,
-        unless they are anything but whole numbers and UUIDs with one word before them, or hold a value that is known as private."""
+        unless they are anything but whole numbers and UUIDs with one word before them, or a number in them is known as private."""
         return []
 
     @final
@@ -130,9 +131,11 @@ class Format(ABC):
         counts = self.mask(body, engine, images)
         verify(body, engine, self.protocol, self.notes.all(), images)
         for box, key, value in kept:
-            refuse_private(key, engine)
+            if key not in self.protocol.keys:
+                refuse_private(key, engine)
             # The same UUID can stand in the instructions of the client, where a model may take it for a secret.
-            refuse_private(UUID.sub("", value), engine, numbers=False)
+            # The word before the numbers is one of the client, like those in the settings of a Protocol.
+            refuse_private(re.sub("[a-z_]+", "", UUID.sub("", value)), engine, numbers=False)
             box[key] = value
         remember(engine, prompts)
         return counts or {}

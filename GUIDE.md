@@ -142,7 +142,7 @@ The menu at the start offers it next to Documents, the normal mode with AI, and 
 - **New identifier spellings.** When generating a path or code, the AI can ask a local file tool for `{{lower:NAME_1a2b3c4d}}`. Zytto converts the name before the tool runs. The other available conversions are `upper`, `snake`, `camel`, `pascal` and `kebab`. This works on individual name placeholders in file tools only. It does not evaluate expressions, run a shell command or change how external tools receive values.
 - **Typos.** In what you type, a word with a mistake becomes the usual word it is closest to: `puhs` is sent as `push`. Not in quotes, code or commands such as `git switch devel`, and files and logs are never changed. A name in small letters can be taken for a typo too, so write names with a capital letter. To switch it off, untick the lists called Typos in `zytto config`.
 - **Hidden numbers cannot be compared.** The AI sees numbers of up to 6 digits. It cannot tell which of two longer ones is larger.
-- **For mails, documents and customer data use Documents.** It finds more of them, as the table in the [README](README.md#how-much-each-mode-hides) shows.
+- **For mails, documents and customer data use Documents.** It finds more of them, as the table in the [README](README.md#real-tests-run-by-github) shows.
 - Passwords, keys and user names are found by the same rules as in the normal mode.
 - `zytto config` lists every file with rules or words. All are on until you untick them. Without `0-numbers.toml` numbers are hidden from 3 digits, but then the AI cannot compare or sort them. Dates of the last ten years stay readable unless you tick them.
 - The files are plain text: [rules](zytto/code/patterns/README.md), [languages](zytto/code/languages/README.md) (English and Italian), [programming languages](zytto/code/programming/README.md) and [whitelists](zytto/code/whitelist/README.md).
@@ -312,7 +312,7 @@ uv run zytto setup --models
 uv run --group bench python -m bench.report --print
 ```
 
-Without `--print` it writes the results into the README, this guide and `bench/published`. Do that before a push that changes what is masked. The same version gives the same numbers, except for speed. When you improve the detection, look at other people and documents than the published ones: `uv run --group bench python -m bench.sessions --seed 1 --json leaks.json`.
+GitHub does this for every release, together with `bench.code --normal --write`, and opens a pull request with the new numbers for the README, this guide, the menu and `bench/published`. Nobody writes them by hand. The same version gives the same numbers, except for speed. When you improve the detection, look at other people and documents than the published ones: `uv run --group bench python -m bench.sessions --seed 1 --json leaks.json`.
 
 ## Mail
 

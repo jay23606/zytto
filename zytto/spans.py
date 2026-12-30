@@ -1,6 +1,7 @@
 """Spans: the only thing detectors return. Text is never rewritten by a model."""
 from __future__ import annotations
 
+import bisect
 from dataclasses import dataclass
 
 
@@ -26,6 +27,22 @@ def grow_to_word(text: str, start: int, end: int) -> tuple[int, int]:
     while end < len(text) and text[end].isalnum() and text[end - 1].isalnum():
         end += 1
     return start, end
+
+
+def cut(s: Span, holes: list[tuple[int, int]]) -> list[Span]:
+    """What is left of a span around the holes (sorted)."""
+    parts, pos = [], s.start
+    for i in range(max(0, bisect.bisect_left(holes, (s.start, 0)) - 1), len(holes)):
+        a, b = holes[i]
+        if a >= s.end:
+            break
+        if b > s.start:
+            if a > pos:
+                parts.append(Span(pos, a, s.label, s.source, s.score))
+            pos = max(pos, b)
+    if pos < s.end:
+        parts.append(Span(pos, s.end, s.label, s.source, s.score))
+    return parts
 
 
 def merge(text: str, spans: list[Span]) -> list[Span]:

@@ -49,7 +49,7 @@ SETS = {"Italian, finance": (*_GRETEL, "Italian_test", "generated_text", "pii_sp
         "English, mixed": (*_NEMOTRON, "test", "text", "spans"),
         "English, with user names": (*_NEMOTRON, "test", "text", "spans", "user_name")}  # the first three hold only 18 of them
 KINDS = {"PERSON": "Names", "ORG": "Companies", "ADDRESS": "Addresses", "PHONE": "Phones", "EMAIL": "Emails", "USERNAME": "User names", "BIRTHDATE": "Birth dates",
-         "SECRET": "Passwords and keys", "IBAN": "IBANs", "CARD": "Cards", "PIVA": "VAT numbers", "CF": "Italian tax codes", "ID": "Other ID numbers", "IP": "IP addresses"}
+         "SECRET": "Passwords and keys", "IBAN": "IBANs", "CARD": "Cards", "PIVA": "VAT numbers", "CF": "Italian tax codes", "ID": "Other ID numbers", "IP": "IP addresses", "LINK": "Links to private sites"}
 
 
 def download(name):
@@ -91,7 +91,7 @@ def speed(shared):
 
 def run(shared, quick):
     seeds, count = (SEEDS[:1], 6) if quick else (SEEDS, 100)
-    out = {"date": date.today().isoformat(), "computer": f"{platform.system()} {platform.machine()}, {os.cpu_count()} threads, no GPU", "speed": speed(shared)}
+    out = {**origin(), "speed": speed(shared)}
     values, extra, times, again, refused, clean_size, false = [], [], [], [], [], 0, []
     for seed in seeds:
         print("sessions, seed", seed, file=sys.stderr)
@@ -124,6 +124,16 @@ def percent(x):
     return "100%" if x == 100 else f"{int(x * 10) / 10:.1f}%"
 
 
+def origin():
+    """When and where: on GitHub also the log, so that anybody can see how the numbers came about."""
+    on_github = {"log": "{GITHUB_SERVER_URL}/{GITHUB_REPOSITORY}/actions/runs/{GITHUB_RUN_ID}".format(**os.environ)} if "GITHUB_RUN_ID" in os.environ else {}
+    return {"date": date.today().isoformat(), "computer": f"{platform.system()} {platform.machine()}, {os.cpu_count()} threads, no GPU"} | on_github
+
+
+def measured(now):
+    return f"Version {now['version']}, {now['date']}" + (f", [measured by GitHub]({now['log']})" if "log" in now else "")
+
+
 def bar(x):
     return "█" * int(x / 5) + "░" * (20 - int(x / 5))
 
@@ -131,7 +141,7 @@ def bar(x):
 def readme(now):
     s, p, f, v = now["sessions"], now["public"]["All"], now["false"], now["speed"]
     _, n, share = p["table"][-1]
-    lines = [f"Version {now['version']}, {now['date']}, invented people only.", "",
+    lines = [f"{measured(now)}, on invented people only.", "",
              "| Tested on | Private values | Hidden by itself | Hidden, or it asks you |", "|---|---|---|---|",
              f"| {p['documents']} public documents written by others | {n:,} | **{percent(share['all'])}** | {percent(share['+asked'])} |",
              f"| {s['requests']} requests of our own test sessions | {s['all'][0]:,} | **{percent(s['all'][1])}** | {percent(s['all'][2])} |", "",
@@ -148,7 +158,7 @@ def readme(now):
 def guide(all_results):
     now = all_results[-1]
     s, p, f, v = now["sessions"], now["public"], now["false"], now["speed"]
-    lines = [f"Version {now['version']}, {now['date']}, on invented people only.", "",
+    lines = [f"{measured(now)}, on invented people only.", "",
              f"**Working sessions**: {s['requests']} requests of Claude Code and agy with prompts, CSV, logs, SQL, `.env`, diffs and mails. {s['all'][0]:,} private values{f", and {s['refused']} requests that were not sent" if s['refused'] else ""}:", "",
              "| Kind | Values | By itself | Asked | Got through |", "|---|---|---|---|---|"]
     lines += [f"| {KINDS[k]} | {n} | {percent(a)} | {percent(b)} | {through} |" for k, (n, a, b, through, _) in s["kinds"].items()]
@@ -199,13 +209,17 @@ def next_version():
     return subprocess.run([sys.executable, str(ROOT / ".github/next_version.py"), project], input=tags, capture_output=True, text=True, check=True).stdout.split()[0]
 
 
+def version_of(tag):
+    return tag.removeprefix("v").replace("-beta.", "b") if tag else next_version()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", help="default: the next release")
     ap.add_argument("--print", action="store_true")
     ap.add_argument("--quick", action="store_true")
     args = ap.parse_args()
-    version = args.version or next_version()
+    version = version_of(args.version)
     from zytto.detectors import Gliner, Rizzo
     now, visible = run(Engine([Rizzo(), Gliner()], b"x" * 32), args.quick)
     now = {"version": version, **now}

@@ -20,7 +20,7 @@ from . import MODELS, check, privacy, rules
 from .detectors import SMALL, WORD
 from .policy import (IGNORED, LABELS, NAME_GAP, PLACEHOLDER, as_read, filter_spans, handle_of, is_weak, name_forms, name_orders, readings, spaced, standalone_tags,
                      unescaped)
-from .spans import Span, merge
+from .spans import Span, cut, merge
 from .text import normal_view, normalize, trie_regex, words_regex
 
 
@@ -174,22 +174,6 @@ def _joined(spans: list[Span]) -> list[Span]:
         else:
             out.append((s, s.end - s.start))
     return [s for s, _ in out]
-
-
-def _cut(s: Span, holes: list[tuple[int, int]]) -> list[Span]:
-    """What is left of a span around the holes (sorted)."""
-    parts, pos = [], s.start
-    for i in range(max(0, bisect.bisect_left(holes, (s.start, 0)) - 1), len(holes)):
-        a, b = holes[i]
-        if a >= s.end:
-            break
-        if b > s.start:
-            if a > pos:
-                parts.append(Span(pos, a, s.label, s.source, s.score))
-            pos = max(pos, b)
-    if pos < s.end:
-        parts.append(Span(pos, s.end, s.label, s.source, s.score))
-    return parts
 
 
 def long_title(value: str) -> bool:
@@ -422,7 +406,7 @@ class Engine:
             chosen = [s for s, is_picked in group if is_picked]
             if chosen:  # the longest one says what it is: Zanotti may be a person, Falegnameria Zanotti is not
                 label = max(chosen, key=lambda s: s.end - s.start).label
-                out.extend(_cut(Span(group[0][0].start, end, label, "known"), holes))
+                out.extend(cut(Span(group[0][0].start, end, label, "known"), holes))
             else:
                 out.extend(s for s, _ in group)
 
@@ -668,12 +652,14 @@ class Engine:
             # A known secret beats any wider finding, which could otherwise be restored where secrets may not.
             secrets_ = _apart(secrets_, tags)
             holes = [(s.start, s.end) for s in secrets_]
-            spans = self._absorb([p for s in spans for p in _cut(s, holes)] + secrets_, _apart(picked, tags))
-            known = _apart([p for s in known for p in _cut(s, holes)], tags)
+            spans = self._absorb([p for s in spans for p in cut(s, holes)] + secrets_, _apart(picked, tags))
+            known = _apart([p for s in known for p in cut(s, holes)], tags)
             spans = self._absorb(spans, _beyond(known, spans))
             spans += _apart(known, [(s.start, s.end) for s in spans])
         if said:
             spans = (self.code.spans if self.words_only else self.code.with_models)(text, spans, self.by_tag, self.by_value)
+        if not self.words_only:
+            spans = privacy.whole(text, spans, standalone_tags(text, self.by_tag))
         parts, pos = [], 0
         for s in sorted(spans, key=lambda s: s.start):
             parts += [text[pos:s.start], self._tag_span(s, text[s.start:s.end])]

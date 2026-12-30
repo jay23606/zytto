@@ -1,4 +1,5 @@
 """What the detectors miss in documents: names in file names, surnames after a title, dates, and values that OCR read slightly wrong."""
+import bisect
 import re
 import unicodedata
 from datetime import date
@@ -6,7 +7,7 @@ from datetime import date
 from .patternfiles import PATTERNS
 from .policy import _BIRTH, _DOCUMENT, CANON, COMMON, IGNORED, PLACEHOLDER, TITLE
 from .rules import _FILE
-from .spans import Span, grow_to_word
+from .spans import Span, cut, grow_to_word
 from .text import trie_regex
 
 _WORD = r"[A-ZÀ-Þ][^\W\d_]{2,}(?:['’-][^\W\d_]+)*"
@@ -91,6 +92,41 @@ def also(text, spans):
     if firsts:
         for m in re.finditer(rf"(?<![\w@.-])(?:{'|'.join(map(re.escape, sorted(firsts, key=len, reverse=True)))})(?![\w@-]|\.\w)", text):
             yield Span(m.start(), m.end(), "PERSON", "column")
+
+
+# The host and what follows it. Quotes, brackets, a pipe and the full stop of a sentence end a link.
+_LINK = re.compile(r"""(?i)(?:(?:\b[a-z]{1,12})?://(?:www\.)?|(?<![\w@./-])www\.)((?:[\w-]+\.)+[a-z]{2,}(?![\w-]))(?::\d+)?(?:[/?#]([^\s<>"'`()\[\]{}\\|]*[\w/=]))?""")
+
+
+def whole(text, spans, tags):
+    """The final findings, with what would give them away beside them: the rest of a link to a private host, and of a word (m3 of m3valtrini).
+    The domain of a private mail address is such a host. Secrets and placeholders (tags) in there stay on their own."""
+    secrets, spans = [s for s in spans if s.label == "SECRET"], sorted((s for s in spans if s.label != "SECRET"), key=lambda s: s.start)
+    ends, wider, places = [s.end for s in spans], [], []
+    homes = {text[s.start:s.end].rpartition("@")[2].casefold() for s in spans if s.label == "EMAIL"}
+    homes = {h for h in homes if not COMMON & {*h.split(".")[:-1]}}  # github.com is nobody's
+    for m in _LINK.finditer(text) if spans else ():
+        i = bisect.bisect_right(ends, m.start(1))
+        starts = [m.start(1) + n for n in range(len(m[1])) if not n or m[1][n - 1] == "."]
+        hit = spans[i].start if i < len(spans) and spans[i].start < m.end(1) else next((a for a in starts if text[a:m.end(1)].casefold() in homes), None)
+        if hit is not None:
+            first = max(a for a in starts if a <= max(hit, m.start(1)))  # news. of news.valtrini.test says nothing
+            wider += [Span(a, b, "ID", "word") for a, b in ((first, m.end(1)), m.span(2)) if a < b]
+            places.append(m.span())
+    words, b = {}, 0
+    for s in [p for s in spans for p in cut(s, places)]:
+        if s.end <= b:
+            continue  # the same word again
+        a, b = grow_to_word(text, s.start, s.end)
+        if re.search(r"[^\W\d_]", text[a:s.start] + text[s.end:b]) and (text[a:b].islower() or text[a:b].isupper()):
+            words[a, b] = Span(a, b, s.label, "word")
+    places = sorted([*places, *words])
+    holes = sorted([(s.start, s.end) for s in secrets] + tags)
+    out = secrets
+    for s, taken in [*((s, holes) for s in [*wider, *words.values()]), *((s, places) for s in spans)]:
+        parts = cut(s, taken)
+        out += parts if parts == [s] else [Span(p.start + m.start(), p.start + m.end(), p.label, "word") for p in parts if (m := re.search(r"\w(?:.*\w)?", text[p.start:p.end], re.S))]
+    return out
 
 
 _WHEN = PATTERNS.regex(r"(?i)\s+{when}\s*$")

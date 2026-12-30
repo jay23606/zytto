@@ -31,7 +31,7 @@ _SETTINGS = {"stream", "stream_options", "tool_choice", "parallel_tool_calls", "
 PROTOCOL = Protocol(
     keys=COMMON_KEYS | _SETTINGS | {"instructions", "output", "arguments", "action", "summary", "encrypted_content", "call_id", "status", "phase", "namespace",
                                     "strict", "parameters", "execution", "author", "recipient"},
-    settings=_SETTINGS, schemas={"text"}, conversation={"input"},
+    settings=_SETTINGS, schemas={"text"}, conversation={"input"}, choices={"effort", "verbosity"},
     ids={(kind, key) for kind in _ITEMS for key in ("id", "call_id", "name", "namespace", "status", "phase", "execution", "author", "recipient")},
     sealed_keys={"encrypted_content"})
 # Parts of a reply that a person reads, also what they wrote themselves in a compacted conversation -> the field that holds the text.

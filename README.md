@@ -62,7 +62,9 @@ Then work as usual. Zytto remembers your choice for each folder.
 > [!WARNING]
 > This is a beta. **No mode finds everything.** Try it with invented examples first, and don't rely on it as your only protection.
 
-## How much each mode hides
+## Real tests, run by GitHub
+
+Nobody types these numbers. For every release, [GitHub's own computers](https://github.com/webinadvance/zytto/actions/workflows/models.yml) run Zytto with its real AI models on thousands of private values, count what stays readable, and fill in the tables here. Good or bad, they are published. The people and companies in the tests are invented.
 
 <!-- code results -->
 | Hidden by itself | Code | Documents (AI) | Max |
@@ -74,9 +76,61 @@ Then work as usual. Zytto remembers your choice for each folder.
 | Dates in documents. Code: only if ticked in `zytto config` | 88.5% | 0.7% | 89.9% |
 | Harmless words of code hidden by mistake | 1.8% | 4.1% | 5.6% |
 | Time for a new file of 10,000 characters | 0.04 s | 4.69 s | 4.91 s |
+
+Not measured by GitHub yet: these are from our own computer. The first run after this release replaces them.
 <!-- /code results -->
 
-Tested on invented data. **A client whose name is an ordinary word? Add it with `zytto hide`, and every mode hides it from then on.**
+**A client whose name is an ordinary word? Add it with `zytto hide`, and every mode hides it from then on.**
+
+<details>
+<summary><b>Documents mode in detail</b>: by kind of data, speed and false alarms</summary>
+
+<!-- results -->
+Version 0.3.0b28, 2026-12-27, invented people only.
+
+| Tested on | Private values | Hidden by itself | Hidden, or it asks you |
+|---|---|---|---|
+| 400 public documents written by others | 1,659 | **97.1%** | 97.7% |
+| 336 requests of our own test sessions | 2,015 | **99.8%** | 99.8% |
+
+**By kind of data**, in the public documents:
+
+| Kind | Values | Hidden by itself | |
+|---|---|---|---|
+| Names | 485 | `███████████████████░` | 95.2% |
+| Companies | 372 | `███████████████████░` | 95.6% |
+| Addresses | 188 | `███████████████████░` | 98.4% |
+| Phones and emails | 251 | `████████████████████` | 100% |
+| Birth dates | 39 | `████████████████████` | 100% |
+| Bank data | 59 | `████████████████████` | 100% |
+| User names | 161 | `███████████████████░` | 98.1% |
+| Documents | 25 | `███████████████████░` | 96.0% |
+| Passwords and keys | 79 | `███████████████████░` | 98.7% |
+
+**Speed**, Linux x86_64, 24 threads, no GPU:
+
+| What | Extra time |
+|---|---|
+| A usual turn | 0.2 s |
+| A slow turn (1 in 20 takes longer) | 0.5 s |
+| A new file of 10,000 characters | 3.7 s |
+| Something it has seen before | 0.001 s |
+
+**False alarms**: 44 in 152 KB of source code.
+
+[All results, and how to repeat them](https://github.com/webinadvance/zytto/blob/main/GUIDE.md#how-much-it-catches)
+<!-- /results -->
+
+</details>
+
+| What GitHub tests | When | See it |
+|---|---|---|
+| Every part of the program, on Linux and Windows | Every change | [Tests](https://github.com/webinadvance/zytto/actions/workflows/test.yml) |
+| Whole sessions of the real Claude Code, Antigravity CLI and Codex CLI with an invented AI provider, which records what reaches it | Before every release on Linux, after it also on macOS and Windows | [Sessions](https://github.com/webinadvance/zytto/actions/workflows/models.yml) |
+| How much is hidden: the tables above | After every release | [Measurements](https://github.com/webinadvance/zytto/actions/workflows/models.yml) |
+| What still got through, value by value | After every release | [The list](https://github.com/webinadvance/zytto/blob/main/bench/published/leaks.md) |
+
+You can [repeat all of it](https://github.com/webinadvance/zytto/blob/main/GUIDE.md#how-much-it-catches) on your computer.
 
 ## Flags
 
@@ -152,51 +206,8 @@ They are new and can change. Code keeps what is known to be harmless and hides t
 - **A client called like normal words**, such as Bluebird, can stay readable in every mode. [Add it to a text file](https://github.com/webinadvance/zytto/blob/main/zytto/code/patterns/README.md), and Code and Max hide it everywhere.
 - **Numbers of up to 6 digits** stay readable.
 
-## Test results
+## Help us
 
-Everything is measured with invented people and can be repeated.
-
-<details>
-<summary>Documents mode: by kind of data, and speed</summary>
-
-<!-- results -->
-Version 0.3.0b28, 2026-12-27, invented people only.
-
-| Tested on | Private values | Hidden by itself | Hidden, or it asks you |
-|---|---|---|---|
-| 400 public documents written by others | 1,659 | **97.1%** | 97.7% |
-| 336 requests of our own test sessions | 2,015 | **99.8%** | 99.8% |
-
-**By kind of data**, in the public documents:
-
-| Kind | Values | Hidden by itself | |
-|---|---|---|---|
-| Names | 485 | `███████████████████░` | 95.2% |
-| Companies | 372 | `███████████████████░` | 95.6% |
-| Addresses | 188 | `███████████████████░` | 98.4% |
-| Phones and emails | 251 | `████████████████████` | 100% |
-| Birth dates | 39 | `████████████████████` | 100% |
-| Bank data | 59 | `████████████████████` | 100% |
-| User names | 161 | `███████████████████░` | 98.1% |
-| Documents | 25 | `███████████████████░` | 96.0% |
-| Passwords and keys | 79 | `███████████████████░` | 98.7% |
-
-**Speed**, Linux x86_64, 24 threads, no GPU:
-
-| What | Extra time |
-|---|---|
-| A usual turn | 0.2 s |
-| A slow turn (1 in 20 takes longer) | 0.5 s |
-| A new file of 10,000 characters | 3.7 s |
-| Something it has seen before | 0.001 s |
-
-**False alarms**: 44 in 152 KB of source code.
-
-[All results, and how to repeat them](https://github.com/webinadvance/zytto/blob/main/GUIDE.md#how-much-it-catches)
-<!-- /results -->
-
-</details>
-
-**Help us test it:** start with `zytto claude --zytto-log`, work as usual, then run `zytto check`. It shows what got through and writes a report with invented values that you can [post here](https://github.com/webinadvance/zytto/issues/1). See also the [roadmap](https://github.com/webinadvance/zytto/issues/17).
+Start with `zytto claude --zytto-log`, work as usual, then run `zytto check`. It shows what got through and writes a report with invented values that you can [post here](https://github.com/webinadvance/zytto/issues/1). See also the [roadmap](https://github.com/webinadvance/zytto/issues/17).
 
 [Guide](https://github.com/webinadvance/zytto/blob/main/GUIDE.md) · [How it works](https://github.com/webinadvance/zytto/blob/main/GUIDE.md#how-it-works) · [Contributing](https://github.com/webinadvance/zytto/blob/main/CONTRIBUTING.md) · [Report a security problem](https://github.com/webinadvance/zytto/blob/main/SECURITY.md) · [MIT license](https://github.com/webinadvance/zytto/blob/main/LICENSE) · Made by [Matteo Maggiolini](https://matteomaggiolini.com)

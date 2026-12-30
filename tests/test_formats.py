@@ -129,6 +129,59 @@ class GeminiTests(unittest.TestCase):
             self.assertIn("withheld", body["contents"][0]["parts"][0]["text"])
             self.assertIn("withheld", body["contents"][1]["parts"][0]["functionResponse"]["response"]["attachment_text"])
 
+    def test_a_word_of_the_client_is_no_leak(self):
+        """An email made "agent" private, and every later request was refused. Longer text and private numbers still are."""
+        def ask(e, **extra):
+            body = {"project": "calm-river-123", "requestId": "agent/1766/48213377", "model": "gemini-4", "userAgent": "antigravity", "requestType": "agent",
+                    "request": {"contents": [{"role": "user", "parts": [{"text": "the agent of calm-river-123"}]}]}, **extra}
+            AGY.anonymize(body, e)
+            return body
+        for word in ("agent", "antigravity", "calm-river-123", "river"):
+            with self.subTest(word):
+                body = ask(engine(**{word: "PERSON"}))
+                self.assertEqual([body[k] for k in ("project", "requestId", "userAgent", "requestType")], ["calm-river-123", "agent/1766/48213377", "antigravity", "agent"])
+                self.assertNotRegex(json.dumps(body["request"]), rf"\b{word}\b")
+        self.assertNotIn(NAME, json.dumps(ask(engine(**{NAME: "PERSON"}), requestType=f"agent of {NAME}")))
+        with self.assertRaises(ResidualData):
+            ask(engine(**{"48213377": "ID"}))
+
+    def test_a_choice_from_a_list_stays(self):
+        """thinkingLevel: high. The same word is hidden in every text, and other settings can hold text."""
+        def ask(settings, tools=None):
+            body = {"request": {"contents": [{"role": "user", "parts": [{"text": "high mode auto json session cascade"}]}], "generationConfig": settings, "toolConfig": tools or {},
+                                "labels": {"cascade_id": "48213377"}, "sessionId": "-3750763034362895579"}}
+            AGY.anonymize(body, e)
+            return body["request"]
+        level, mode = {"thinkingConfig": {"thinkingLevel": "high"}, "responseMimeType": "application/json"}, {"functionCallingConfig": {"mode": "AUTO"}}
+        for word in ("high", "mode", "auto", "json", "session", "cascade"):
+            with self.subTest(word):
+                e = engine(**{word: "PERSON"})
+                sent = ask(json.loads(json.dumps(level)), json.loads(json.dumps(mode)))
+                self.assertEqual((sent["generationConfig"], sent["toolConfig"]), (level, mode))
+                self.assertNotIn(word, sent["contents"][0]["parts"][0]["text"])
+        e = engine(Verdi="PERSON")
+        for settings in ({"stopSequences": ["Verdi"]}, {"responseSchema": {"description": "Verdi"}}, {"responseSchema": {"properties": {"mode": {"enum": ["Verdi"]}}}}, {"later": "Verdi"}, {"thinkingConfig": {"thinkingLevel": "for Verdi"}}):
+            with self.subTest(settings):
+                self.assertNotIn("Verdi", json.dumps(ask(json.loads(json.dumps(settings)))))
+                with self.assertRaises(ResidualData):
+                    verify({"request": {"generationConfig": settings}}, e, AGY.protocol)
+        self.assertNotIn("Blue-Harbor-42", json.dumps(ask({"responseSchema": {"properties": {"api_token": {"type": "STRING", "default": "Blue-Harbor-42"}}}})))
+        with self.assertRaises(ResidualData):  # what stands behind a label is checked
+            verify({"request": {"contents": [], "labels": {"mode": "verdi"}}}, e, AGY.protocol)
+        with self.assertRaises(ResidualData):  # data of a tool, whatever its fields are called
+            verify({"contents": [{"parts": [{"functionCall": {"name": "x", "args": {"mode": "Verdi"}}}]}]}, e, AGY.protocol)
+
+    def test_a_choice_stays_with_the_other_providers(self):
+        for client, body, fields in (("claude", {"messages": [], "output_config": {"effort": "high"}}, ("output_config", "effort")),
+                                     ("codex", {"input": [], "text": {"verbosity": "high"}}, ("text", "verbosity")),
+                                     ("codex", {"input": [{"type": "configuration_update", "reasoning": {"effort": "high"}}]}, ("input", 0, "reasoning", "effort"))):
+            with self.subTest(fields):
+                sent = {"model": "a-b", **json.loads(json.dumps(body))}
+                adapters.load(client).format.anonymize(sent, engine(high="PERSON", effort="PERSON"))
+                for field in fields:
+                    sent = sent[field]
+                self.assertEqual(sent, "high")
+
     def test_a_call_without_a_name(self):
         reply = {"candidates": [{"content": {"parts": [{"functionCall": {"args": {"a": 1}}}]}}]}
         self.assertEqual(AGY.restore(json.loads(json.dumps(reply)), engine()), reply)

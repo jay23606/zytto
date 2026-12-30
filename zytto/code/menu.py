@@ -11,10 +11,11 @@ from pathlib import Path
 from .. import STATE
 from . import AI, MAX, OPTION
 
-# The numbers are those of the table in README.md, and a test compares them.
-MODES = {AI: "Documents (AI)\n  Best for names, companies, addresses: 98% hidden. Dates stay readable",
-         OPTION: "Code (alpha)\n  Best for source code: 94% of client names hidden. In documents 86%",
-         MAX: "Max (alpha)\n  Both, with dates and places: 99% in documents, 96% in code. Slow"}
+NUMBERS = Path(__file__).with_name("numbers.json")  # written by bench.code on GitHub, together with the table in README.md
+_SHARE = {name: {what: f"{int(share)}%" for what, share in one.items()} for name, one in json.loads(NUMBERS.read_text(encoding="utf-8")).items()}
+MODES = {AI: f"Documents (AI)\n  Best for names, companies, addresses: {_SHARE['Documents (AI)']['documents']} hidden. Dates stay readable",
+         OPTION: f"Code (alpha)\n  Best for source code: {_SHARE['Code']['names']} of client names hidden. In documents {_SHARE['Code']['documents']}",
+         MAX: f"Max (alpha)\n  Both, with dates and places: {_SHARE['Max']['documents']} in documents, {_SHARE['Max']['names']} in code. Slow"}
 HEADER = ("How should Zytto hide your private data?\n"
           "Up/Down = choose   Enter = start   Esc = cancel\n"
           "Tested on invented data, no guarantee.\n"

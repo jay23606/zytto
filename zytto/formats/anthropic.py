@@ -18,7 +18,7 @@ PROTOCOL = Protocol(
                         "betas", "fallbacks", "inference_geo", "container", "cache_control", "tool_use_id", "is_error", "input_schema", "budget_tokens"},
     settings={"max_tokens", "tool_choice", "stream", "thinking", "temperature", "top_p", "top_k", "service_tier", "speed", "context_management", "betas",
               "fallbacks", "inference_geo"},
-    schemas={"output_config", "output_format"},
+    schemas={"output_config", "output_format"}, choices={"effort"},
     ids={("tool_use", "id"), ("tool_use", "name"), ("tool_result", "tool_use_id")},
     sealed_types={"thinking", "redacted_thinking", "server_tool_use", "web_search_tool_result",
                   "web_fetch_tool_result", "code_execution_tool_result", "bash_code_execution_tool_result",
