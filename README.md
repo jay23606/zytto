@@ -127,6 +127,7 @@ Version 0.3.0b28, 2026-12-27, invented people only.
 |---|---|---|
 | Every part of the program, on Linux and Windows | Every change | [Tests](https://github.com/webinadvance/zytto/actions/workflows/test.yml) |
 | Whole sessions of the real Claude Code, Antigravity CLI and Codex CLI with an invented AI provider, which records what reaches it | Before every release on Linux, after it also on macOS and Windows | [Sessions](https://github.com/webinadvance/zytto/actions/workflows/models.yml) |
+| Is it slower, or does it hide less, than the last release? Then there is no new release | Every change | [Tests](https://github.com/webinadvance/zytto/actions/workflows/test.yml) |
 | How much is hidden: the tables above | After every release | [Measurements](https://github.com/webinadvance/zytto/actions/workflows/numbers.yml) |
 | What still got through, value by value | After every release | [The list](https://github.com/webinadvance/zytto/blob/main/bench/published/leaks.md) |
 

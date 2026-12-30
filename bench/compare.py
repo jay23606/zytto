@@ -1,4 +1,4 @@
-"""Is the new code slower or worse than what is published? Run it before every push:
+"""Is the new code slower or worse than what is published? GitHub runs it after every push, and makes no release if it is:
 
     uv run --group bench python -m bench.compare [--base origin/main]
 
@@ -29,7 +29,7 @@ def measure() -> dict:
     from zytto.detectors import Gliner, Rizzo
     from zytto.engine import Engine, SpanCache
 
-    from bench import report, sessions
+    from bench import code, report, sessions
 
     def timed(run, times=3):
         best = []
@@ -38,8 +38,6 @@ def measure() -> dict:
             run()
             best.append(time.process_time() - start)
         return min(best)
-    source = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "bench").glob("*.py")))[:100_000]
-    speed = {f"rules, {name}": timed(lambda: (rules.detect(text), list(paths.path_stems(text)))) for name, text in {"source code": source, **HARD}.items()}
     read = []  # what the models had to read. Their own time depends on what else the computer does
 
     class Counted:
@@ -56,10 +54,16 @@ def measure() -> dict:
             return sessions.run(shared, 2, SEED), sessions.run_clean(shared, report.CODE, SEED, 3, report.PACKAGES)[1]
         got, wrong = whole()
         characters = sum(read)
-        speed["whole sessions, without the models"] = timed(whole, 15)  # it jumps between two speeds, 0.23 and 0.33 s, with the same code
+        if hasattr(os, "sched_setaffinity"):  # both versions on the same core: a processor can have fast and slow ones
+            os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
+        source = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "bench").glob("*.py")))[:100_000]
+        speed = {f"rules, {name}": timed(lambda: (rules.detect(text), list(paths.path_stems(text)))) for name, text in {"source code": source, **HARD}.items()}
+        speed["whole sessions, without the models"] = timed(whole, 5)
         shared.cache.db.close()
     n, alone, asked, through, _ = sessions.shares(got["values"])
-    return {"from": str(Path(zytto.__file__).parent), "speed": speed, "values": n, "hidden by itself": alone, "hidden or asked": asked, "got through": through,
+    how = (code.built_in(),)
+    return {"Code: hidden in project files": code.in_projects(4, *how), "Code: hidden names in source code": code.in_code(list(code.with_names(12)), *how)[code.UNKNOWN],
+            "from": str(Path(zytto.__file__).parent), "speed": speed, "values": n, "hidden by itself": alone, "hidden or asked": asked, "got through": through,
             "read by the models": characters, "not sent": len(got["refused"]), "false alarms": sum("/" not in v for _, v in [*wrong, *got["extra"]])}
 
 
@@ -89,11 +93,11 @@ def main() -> int:
         bad = b > a * SLOWER and b - a > LEAST
         worse += [what] * bad
         print(f"{what:36}{a:>10.2f} s{b:>10.2f} s{'   SLOWER' if bad else ''}")
-    for what, sign in (("hidden by itself", 1), ("hidden or asked", 1), ("got through", -1), ("not sent", -1), ("false alarms", -1), ("read by the models", -1)):
+    for what, sign in (("hidden by itself", 1), ("hidden or asked", 1), ("Code: hidden in project files", 1), ("Code: hidden names in source code", 1), ("got through", -1), ("not sent", -1), ("false alarms", -1), ("read by the models", -1)):
         bad = (new[what] - old[what]) * sign < (-old[what] * (SLOWER - 1) if what == "read by the models" else 0)
         worse += [what] * bad
         print(f"{what:36}{old[what]:>12,.6g}{new[what]:>12,.6g}{'   WORSE' if bad else ''}")
-    print(f"WORSE: {', '.join(worse)}. Do not push" if worse else "Nothing is slower or worse")
+    print(f"WORSE: {', '.join(worse)}. No release" if worse else "Nothing is slower or worse")
     return bool(worse)
 
 

@@ -373,7 +373,7 @@ uv run zytto setup --ocr-only          # enough for the unit tests
 uv run python -m unittest discover
 uv run zytto setup --models            # the two models, for the benchmarks
 uv run python -m bench.requests
-uv run --group bench python -m bench.compare  # before every push: nothing slower or worse than origin/main
+uv run --group bench python -m bench.compare  # nothing slower or worse than origin/main. GitHub releases nothing that fails it
 uv run --group bench python -m bench.code --normal  # --zytto-code next to the normal mode
 uv run python -m bench.run --extended
 uv run python -m bench.offline

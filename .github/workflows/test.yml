@@ -61,8 +61,29 @@ jobs:
     uses: ./.github/workflows/models.yml
     with:
       only: ubuntu-24.04
+  # Slower or worse than the last release: no new one. Twice, because the speed can jump once by chance.
+  # If it is meant to be so, the owner starts Publish by hand with this commit.
+  compare:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, 'Numbers measured by GitHub')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - uses: ./.github/actions/documents
+      - run: uv sync --locked --python 3.12 --group bench
+      - run: uv run --no-sync zytto setup --models
+      - run: |
+          last=$(git describe --tags --abbrev=0 --match 'v*')
+          for try in 1 2; do uv run --no-sync python -m bench.compare --base "$last" | tee result && break; done
+          { echo "Compared with $last"; echo '```'; cat result; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q '^Nothing is slower or worse' result
+        shell: bash
   publish:
-    needs: [test, models]
+    needs: [test, models, compare]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, 'Numbers measured by GitHub')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
