@@ -78,6 +78,15 @@ class Names(unittest.TestCase):
         self.assertIn(" staff ", sent(engine, text))
         self.assertIn("1 root root 12", sent(engine, "-rw-r--r-- 1 root root 12 Dec  3 10:12 a"))
 
+    def test_a_user_name_may_start_with_digits_and_stand_in_quotes(self):
+        for text in ('con nome utente " 77Bluebird " attivo', 'Your username "77Bluebird" is ready', "nome utente “77Bluebird”", "Benutzername «77Bluebird»",
+                     "Username 77Bluebird is active", "your user name, 77Bluebird, to", "| Username | 77Bluebird |"):
+            with self.subTest(text=text):
+                self.assertEqual(ruled(text, "USERNAME"), {"77Bluebird"})
+        for text in ("user name: 2FA", 'the "username" field_name is empty', 'set username "user_name" first', "username 2 of 3", 'SELECT username, "created_at" FROM t'):
+            with self.subTest(text=text):
+                self.assertFalse(ruled(text, "USERNAME"))
+
     def test_user_in_a_sentence(self):
         for text, user in {"la password è Tigre-22 e l'utente gferri82, prova": "gferri82", "with user gferri pass Tigre-22": "gferri", "await login('gferri', 'Tigre2022');": "gferri"}.items():
             self.assertIn(user, ruled(text, "USERNAME"), text)

@@ -151,6 +151,10 @@ class Mode:
         """password: window is hidden there, but the word window not in the whole session."""
         return value.islower() and self.dictionary.base.readable(value)
 
+    def never_a_name(self, word: str) -> bool:
+        """mail, but not conti, which is also a surname, and not Mail."""
+        return self._ordinary(word) and word not in self.dictionary.base.names
+
     def _specific(self, view: str) -> tuple[str, list[Span]]:
         """What the files in patterns/ describe. Returns the text without it, and what of it is hidden: the rest is what the user wants to read."""
         out = []

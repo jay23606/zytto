@@ -569,6 +569,25 @@ class BothModes(unittest.TestCase):
         self.assertIsNone(e.code)
         self.assertEqual(anonymize_request({"messages": [{"role": "user", "content": self.TEXT}]}, e)["messages"][0]["content"], self.TEXT)
 
+    def test_an_ordinary_word_in_a_name_stays_readable_elsewhere(self):
+        """The AI took "Conti user" for a person. Every "user" was hidden then, also in the field user_id, and the provider refused the request."""
+        class Finds:
+            def detect(self, text):
+                return [Span(m.start(), m.end(), "PERSON", "model", .99) for m in re.finditer("Conti user|Verdi mail|(?<=tell the )user", text)]
+        for picked in ({}, {"Mario User": "PERSON"}):
+            with self.subTest(picked=picked):
+                e = Engine([Finds()], b"k" * 32)
+                e.code, e.strict = engine().code, True
+                e.hide_always(picked)
+                body = {"system": "Help the user with mail.", "metadata": {"user_id": "abc"}, "messages": [
+                    {"role": "user", "content": "look, then tell the user"}, {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_1", "name": "Read", "input": {"file_path": "a.txt"}}]},
+                    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "Conti user, Mario User, Verdi mail"}]}]}
+                out = anonymize_request(body, e)
+                self.assertEqual((list(out["metadata"]), out["system"][0]["text"]), (["user_id"], "Help the user with mail."))
+                self.assertIn("look, then tell the user", json.dumps(out["messages"]))
+                self.assertNotRegex(json.dumps(out["messages"]), "Conti|Mario|Verdi")
+                self.assertLessEqual({"conti", "verdi"}, e.chosen.keys())
+
     def test_the_instructions_of_the_client_stay(self):
         e = engine()
         body = {"system": "Use the frobnicate tool 12345.", "messages": [{"role": "user", "content": self.TEXT}], "tools": [{"name": "frobnicate", "description": "Frobnicate it", "input_schema": {"type": "object"}}]}

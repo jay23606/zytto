@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import MODELS, check, privacy, rules
 from .detectors import SMALL, WORD
-from .policy import (IGNORED, LABELS, NAME_GAP, PLACEHOLDER, as_read, filter_spans, handle_of, is_weak, name_forms, name_orders, readings, spaced, standalone_tags,
+from .policy import (COMMON, IGNORED, LABELS, NAME_GAP, PLACEHOLDER, as_read, filter_spans, handle_of, is_weak, name_forms, name_orders, readings, spaced, standalone_tags,
                      unescaped)
 from .spans import Span, cut, merge
 from .text import normal_view, normalize, trie_regex, words_regex
@@ -196,7 +196,7 @@ def expanded_choices(values: dict[str, str]) -> dict[str, str]:
             for between in ("", "_", "-"):
                 expanded.setdefault(between.join(words), label)
         last = words[-1]
-        if label in ("PERSON", "FULLNAME") and re.fullmatch(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*", last) and len(last) >= 3:
+        if label in ("PERSON", "FULLNAME") and re.fullmatch(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*", last) and len(last) >= 3 and last.casefold() not in COMMON:
             expanded.setdefault(last, "PERSON")
     return expanded
 
@@ -568,15 +568,14 @@ class Engine:
                     for span in (fresh.get(t) or self.scans[t])[1]:
                         if span.label == "PERSON":
                             for word in re.findall(r"[^\W\d_]{3,}", t[span.start:span.end]):
-                                if word.casefold() not in privacy.TITLES:
+                                if word.casefold() not in privacy.TITLES and not (self.code and self.code.never_a_name(word)):
                                     inferred[word] = "PERSON"
             if self.code:
                 for text, (_, spans) in fresh.items():
                     if text in said:
                         for name in self.code.aliases(text, spans):
                             inferred.setdefault(name, "ORG")
-            if inferred:
-                self.hide_always(inferred)
+            self.hide_always({w: label for w, label in inferred.items() if w.casefold() not in COMMON})  # "Conti user" is no reason to hide every "user"
             if self.ask and (new := [t for t in want if t in documents and t not in self.asked]):
                 self.hide_always(self.ask(self, new))
                 self.asked.update(new)

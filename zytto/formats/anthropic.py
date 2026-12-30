@@ -15,7 +15,7 @@ from ..windows import hide_windows
 
 PROTOCOL = Protocol(
     keys=COMMON_KEYS | {"max_tokens", "tool_choice", "thinking", "top_p", "top_k", "output_config", "output_format", "service_tier", "speed", "context_management",
-                        "betas", "fallbacks", "inference_geo", "container", "cache_control", "tool_use_id", "is_error", "input_schema", "budget_tokens"},
+                        "betas", "fallbacks", "inference_geo", "container", "cache_control", "user_id", "tool_use_id", "is_error", "input_schema", "budget_tokens"},
     settings={"max_tokens", "tool_choice", "stream", "thinking", "temperature", "top_p", "top_k", "service_tier", "speed", "context_management", "betas",
               "fallbacks", "inference_geo"},
     schemas={"output_config", "output_format"}, choices={"effort"},

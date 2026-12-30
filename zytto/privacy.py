@@ -324,5 +324,6 @@ def strict_spans(text, models, date='ID'):
     for s in models:
         if s.label in ('CITY', 'PROVINCE', 'ZIPCODE', 'ORG', 'FULLNAME', 'PERSON'):
             label = {'ORG':'ORG', 'PERSON':'PERSON', 'FULLNAME':'PERSON'}.get(s.label, 'ADDRESS')
-            if len(text[s.start:s.end].strip()) >= 2:
+            value = text[s.start:s.end].strip()
+            if len(value) >= 2 and value.casefold() not in COMMON:
                 yield Span(s.start, s.end, label, 'strict')

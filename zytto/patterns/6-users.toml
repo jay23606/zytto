@@ -2,6 +2,7 @@
 
 [words]
 login_name = ['user\\?[ _-]?name', 'log-?in name', "nome utente", 'nome de usu[aá]rio', "nombre de usuario", "usuario", "benutzername", '''nom d['’]utilisateur''', "identifiant", "gebruikersnaam"]
+login_start = '(?:\d+(?=[^\W\d_]{3}))?[^\W\d_]'  # joan1997, 77Bluebird, but not 2FA
 variable = ["self", "this", "config", "settings", "args", "env"]  # config.user_name is code
 file_type = ["py", '[jt]sx?', "json", 'ya?ml', "toml", "md", "txt", "csv", "sql", "sh", 'html?', "css", "go", "rs", "java", "cs", "php", "rb", "log", "xml", "id", "name", "email"]  # main.py is no user name, nor user.name
 ls_line = '(?m)^[ \t]*(?:\d+[\t→])?[-dlbcps][rwxsStT-]{9}[.+@]?[ \t]+\d+[ \t]+'
@@ -20,7 +21,7 @@ group = 2
 
 [[rule]]  # "l'utente gferri82 e la password"
 label = "USERNAME"
-pattern = '''(?i)\b(?:l['’]utente|utente|username|user name)[ \t]+(?=[\w.-]*[\d._-]\w)([a-z][\w.-]{3,38}\w)(?![\w(\[/])'''
+pattern = '''(?i)\b(?:l['’]utente|utente|username|user name)[ \t]+(?=[\w.-]*[\d._-]\w)({login_start}[\w.-]{3,38}\w)(?![\w(\[/])'''
 group = 1
 unless = '(?i)\.{file_type}$'
 
@@ -41,16 +42,16 @@ group = 1
 needs = '[\d_.-]\w'
 unless = '^\d+$'
 
-[[rule]]  # **User Name:** joan1997, <UserName>joan1997</UserName>, | Username   | joan1997 |, nome utente: g.ferri
+[[rule]]  # **User Name:** joan1997, <UserName>joan1997</UserName>, | Username   | joan1997 |, nome utente: g.ferri, username " 77Bluebird "
 label = "USERNAME"
-pattern = '''(?i:(?<![a-z]){login_name})\\?["'*_`]{0,3}[ \t]{0,60}(?:[:=|>]|(?:is|è|es|ist|est|é)(?=[ \t]))[ \t"'*_`]{0,4}([^\W\d_][\w.-]{1,38}\w)(?![\w(\[/@\\]|\.\w)'''
+pattern = '''(?i:(?<![a-z]){login_name})\\?["'*_`]{0,3}[ \t]{0,60}(?:[:=|>]|(?:is|è|es|ist|est|é)(?=[ \t])|(?<=[ \t])(?=["'`“«„]))[ \t"'*_`“«„]{0,4}({login_start}[\w.-]{1,38}\w)(?![\w(\[/@\\]|\.\w)'''
 group = 1
 needs = '\d|[._-]\w'
 unless = '{no_login}'
 
 [[rule]]  # "your user name, vw9824, to", "a user name such as g_ferri"
 label = "USERNAME"
-pattern = '''(?i:(?<![a-z]){login_name})(?:,? (?:such as|like|come|wie|como|comme)|(?:(?<= name)|(?<= utente)),)[ \t]+["'`]?([^\W\d_][\w.-]{1,38}\w)(?![\w(\[/@\\]|\.\w)'''
+pattern = '''(?i:(?<![a-z]){login_name})(?:,? (?:such as|like|come|wie|como|comme)|(?:(?<= name)|(?<= utente)),)[ \t]+["'`]?({login_start}[\w.-]{1,38}\w)(?![\w(\[/@\\]|\.\w)'''
 group = 1
 needs = '\d|[._]\w'
 unless = '{no_login}'
