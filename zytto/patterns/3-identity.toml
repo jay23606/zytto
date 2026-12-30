@@ -6,7 +6,8 @@ month = '(?:0?[1-9]|1[0-2])'
 day = '(?:0?[1-9]|[12]\d|3[01])'
 document = ["passport", "passaporto", '''carta[ _-]?d['’ _]?[ ]?identit(?:à|a['’]?)''', 'identity[ _-]?card', 'id[ _-]?card', 'patente(?: di guida)?', '''driv(?:er|ing)(?:['’]?s)?[ _-]?licen[cs]e''',
             "permesso di soggiorno", 'residence[ _-]?permit', "ssn", 'social[ _-]?security', "dni", "nie", 'national[ _-]?insurance', 'ni[ _-]number', "bsn", "pesel", 'steuer-?id', 'tessera[ _-]?sanitaria',
-            "personalausweis", "reisepass", "passeport"]
+            "personalausweis", "reisepass", "passeport",
+            'cpr(?=\D{1,14}\d{6}[- ]?\d{4}(?!\d))']  # Danish. In English CPR is also resuscitation
 no_country = ["FOR", "HAS", "PER", "CON", "NON", "DEL", "DAL", "THE", "ALL", "AND", "WAS", "ON", "IN", "BY", "IS", "TO", "AT", "OF", "NO", "DI", "DA", "IL", "LA", "UN"]
 plate = ['(?:licen[cs]e|number|registration|vehicle|car)[ _-]?plates?', "plate", 'targat[aoei]', "targa", "kennzeichen", '''(?:plaque d['’])?immatriculation''', 'matr[ií]cula', "kenteken"]
 # What says that somebody is ill or disabled. The neutral ID does not tell the AI what it was. Words of medicine alone stay: a report must make sense.
@@ -76,8 +77,3 @@ pattern = ['(?i:(?<![a-z0-9]){document}(?=number|no\b|[^a-z]))',
            '([A-Za-z0-9](?:(?:-|(?<![A-Za-z0-9]{7}) (?=\d)|(?<=\d\d \d\d) (?=[A-Za-z](?![A-Za-z0-9]))|(?<=[A-Za-z]{2} \d{5}) (?=[A-Za-z]{2}(?![A-Za-z0-9])))?[A-Za-z0-9]){5,19})(?![\w-])']
 group = 1
 needs = '(?:\d\D*){5}'
-
-[[rule]]  # Danish CPR number, only with its own label: "CPR" alone is also resuscitation in English
-label = "PASSPORT"
-pattern = '(?i:(?<![a-z0-9])cpr[ _-]?(?:nummer|nr\.?|no\.?)[ \t]{0,3}[:=]?[ \t]{0,3})(\d{6}-?\d{4})(?![\w-])'
-group = 1
