@@ -107,6 +107,11 @@ class Names(unittest.TestCase):
             self.assertTrue(any(name.endswith(v) for v in ruled(f"scrivi a {name} domani", "ORG")), name)
         self.assertEqual(ruled("Install Node and run it. Use HTTP e figure, As a rule. Sag mir", "ORG"), set())
 
+    def test_polish_company_forms(self):
+        for name in ("Zielony Most Sp. z o.o.", "Lipowa Sp. j.", "Dolina Sp. k.", "Wiejski Sad sp. z o. o.", "Wiejski Sad Sp. z o. o."):
+            self.assertEqual(ruled(f"invoice for {name} is late", "ORG"), {name}, name)
+        self.assertEqual(ruled("the sp. z o.o. form is in the file. Sp. Jan went home", "ORG"), set())
+
     def test_first_name_after_the_full_name(self):
         text = "Present: Gail Hughes. Gail takes over, gail@ and Gail.txt not"
         spans = [Span(9, 20, "PERSON", "gliner")]
