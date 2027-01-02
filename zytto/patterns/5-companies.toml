@@ -4,7 +4,7 @@
 firm = '''[A-ZÀ-Þ][\w'’.-]{1,30}(?:(?:,? (?:e|&|and|und|et|y|di|de|del|della))? [A-ZÀ-Þ][\w'’.-]{0,30}){0,4}'''
 family = ["e [Ff]igli", "et [Ff]ils", "y [Aa]sociados", "(?:&|and) Sons", "(?:&|und) Söhne"]
 form = ['[sS]\.? ?[rR]\.? ?[lL]\.?(?:[sS]\b\.?)?', 'S\.? ?p\.? ?[aA]\.?', 's\.? ?n\.? ?c\.', 's\.? ?a\.? ?s\.', '(?:GmbH|AG|SE)(?: & Co\.? ?(?:KGaA|KG|OHG))?', "KGaA", "OHG", 'e\. ?[GVK]\.',
-        'S\. ?[AL]\.(?:U\.)?', 'S\.? ?C\.? ?P\.?', 'S\. ?Coop\.?', 'S\.A\.T\.', "SARL", 'S\.A\.R\.L\.?', '[BN]\.V\.', 'Ltd\.?', "LLC", "LLP", 'Inc\b\.?', 'Corp\b\.?', "PLC", "Limited"]
+        'S\. ?[AL]\.(?:U\.)?', 'S\.? ?C\.? ?P\.?', 'S\. ?Coop\.?', 'S\.A\.T\.', '[sS]p\. ?z ?o\. ?o\.', '[sS]p\. ?[jk]\.', "SARL",'S\.A\.R\.L\.?', '[BN]\.V\.', 'Ltd\.?', "LLC", "LLP", 'Inc\b\.?', 'Corp\b\.?', "PLC", "Limited"]
 # A model found the name and is not sure: with one of these words in it, it is a company.
 company_word = ["inc", "llc", 'l\.l\.c', "ltd", "limited", "corp", "corporation", "co", "company", "companies", "plc", "llp", "gmbh", "ag", "bv", 'b\.v', "nv", "sarl", "sas", "ab", "oy", "kg", "ohg", "spa", "srl", "srls", "snc",
                 'holdings?', "group", "gruppo", "partners", "associates", "associati", "studio", "bank", "banca", "banque", "banco", "insurance", "assicurazioni", "trust", "fund", "fondazione", "foundation", "associazione", "association",
