@@ -31,6 +31,12 @@ def valid_dni(s: str) -> bool:
     return "TRWAGMYFPDXBNJZSQVHLCKE"[int(number) % 23] == s[-1]
 
 
+def valid_birth(s: str) -> bool:
+    """Czech and Slovak birth number, 890101/1234: the ten digits together are divisible by 11."""
+    digits = re.sub(r"\D", "", s)
+    return len(digits) == 10 and int(digits) % 11 == 0
+
+
 def luhn(s: str) -> bool:
     digits = [int(c) for c in s if c.isdigit()]
     total = 0

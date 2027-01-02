@@ -6,7 +6,7 @@ import re
 import unicodedata
 
 from . import fields, mrz
-from .checksums import first_card, first_iban, luhn, valid_cf, valid_dni
+from .checksums import first_card, first_iban, luhn, valid_birth, valid_cf, valid_dni
 from .patternfiles import PATTERNS
 from .spans import Span
 from .text import normal_view
@@ -126,7 +126,7 @@ CHECKS = {
     "assigned_secret": lambda m, value: value if _assigned_secret(m) else None,
     "env_secret": lambda m, value: value if _env_secret(m) else None,
     "typed_password": _typed_password,
-    "iban": lambda m, value: first_iban(value), "card": lambda m, value: first_card(value), "cf": _if(valid_cf), "dni": _if(valid_dni), "luhn": _if(luhn),
+    "iban": lambda m, value: first_iban(value), "card": lambda m, value: first_card(value), "cf": _if(valid_cf), "dni": _if(valid_dni), "birth": _if(valid_birth), "luhn": _if(luhn),
     "public_ip": _if(_public_ip),
     "no_alphabet": _if(lambda s: s.replace(" ", "") not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
 }

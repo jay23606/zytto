@@ -40,6 +40,15 @@ class TestPatterns(unittest.TestCase):
         for name in PATTERNS.words:
             self.assertRegex(text, rf"""\{{{name}\}}|["']{name}["']""", name)
 
+    def test_birth_number_after_its_label_is_hidden_whole(self):
+        """Czech and Slovak birth number: the whole number after its label, not only the last digits. Without the label, or when the ten digits are not divisible by 11, it stays."""
+        for text in ("rodné číslo: 800101/1238", "rodné čislo 800101/1238", "r. č. 800101/1238", "RČ 800101/1238"):
+            with self.subTest(text):
+                self.assertEqual([text[s.start:s.end] for s in rules.detect(text) if s.label == "ID"], ["800101/1238"])
+        for text in ("rodné číslo: 800101/1237", "Invoice 800101/1238"):
+            with self.subTest(text):
+                self.assertEqual([text[s.start:s.end] for s in rules.detect(text) if s.label == "ID"], [])
+
     def test_nothing_specific_in_the_code(self):
         """What a thing is called in some language belongs in the text files."""
         words = {w for name in ("month_name", "document", "company_word", "login_name", "place", "person_key", "when", "health", "sends", "sends_as_command") for w in PATTERNS.words[name] if re.fullmatch(r"\w{6,}", w)}
